@@ -28,6 +28,7 @@ G.chapter({
           ["Fair coin tossed 60 times — tails", "Mean np = 30; σ = √(60 × 0.5 × 0.5) = √15 = 3.873"]
         ])}
         <p><b>Normal approximation:</b> for large n the count is approximately normal; use it only when np ≥ 10 and n(1 − p) ≥ 10.</p>
+        ${G.w("tr-binom")}
         ${G.flag(`<p>p. 196 prints the rule as “np ≥ 10 and n<b>p</b>(1 − p) ≥ 10”. The usual condition is np ≥ 10 and <b>n(1 − p)</b> ≥ 10 — enough expected successes and enough expected failures.</p>`)}`
     },
     {
@@ -51,6 +52,7 @@ G.chapter({
           ["Area between Z = +1.5 and +2.5", "0.0668 − 0.0062", "0.0606"],
           ["Pizza orders: μ = 30 min, σ = 5 — share between 20 and 35 min", "Z = −2.00 and +1.00; 0.97724 − 0.15865", "0.8186 (about 82%)"]
         ])}
+        ${G.w("tr-zarea")}
         ${G.trap(`<p>Appendix tables differ — some give the area to the right of Z, some the area from the mean, some the cumulative area to the left. Check the picture at the top of your table before subtracting.</p>`)}
         ${G.tab(`<p>Tab Appendix F. Memorize nothing: write on the tab the three areas you'll use most — beyond 1.96 (0.025), beyond 2.576 (0.005), beyond 3 (0.00135).</p>`)}`
     },

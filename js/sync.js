@@ -25,7 +25,7 @@
     const st = Store.state, hist = Store.history();
     const nBy = (b) => Object.keys(hist).filter((id) => Store.bankOf(id) === b).length;
     const L = st.learn;
-    return `<p>${plural(st.attempts.length, "answer")} (${plural(nBy("claude"), "Claude question")} and ${plural(nBy("prep"), "Prep question")} tried), ${plural(Store.savedIds().length, "saved question")}, your settings, and any quiz you're in. Every answer is kept with its time and the choice you picked. From the study pages: ${plural(Object.values(L.rev).filter((r) => r.v === 1).length, "topic")} marked “I can explain this”, blind-check best scores for ${plural(Object.keys(L.best).length, "chapter")}, your blind-check answers in ${plural(Object.keys(L.check).length, "chapter")}, what you did in ${plural(Object.values(L.w).filter((r) => r.e.length).length, "tool")}, and where you were reading.</p>`;
+    return `<p>${plural(st.attempts.length, "answer")} (${plural(nBy("claude"), "Claude question")} and ${plural(nBy("prep"), "Prep question")} tried), ${plural(Store.savedIds().length, "saved question")}, your settings, and any quiz you're in. Every answer is kept with its time and the choice you picked. From the study pages: ${plural(Object.values(L.rev).filter((r) => r.v === 1).length, "topic")} marked “I can explain this”, blind-check best scores for ${plural(Object.keys(L.best).length, "chapter")}, your blind-check answers in ${plural(Object.keys(L.check).length, "chapter")}, what you did in ${plural(Object.values(L.w).filter((r) => r.e.length).length, "tool")}, ${plural(L.drills.length, "Trainer problem")} with their results, and where you were reading.</p>`;
   }
 
   function render() {

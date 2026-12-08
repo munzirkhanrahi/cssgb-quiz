@@ -785,6 +785,58 @@ html[data-theme="dark"] .saved-list .body li.right { color: var(--link); }
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* ---------- Trainer: worked examples drawn step by step ---------- */
+.trn { --acc: var(--cc); }
+html[data-theme="dark"] .trn { --acc: var(--cc-l); }
+.trn-top { justify-content: space-between; margin-bottom: .6rem; }
+.trn-story p { margin: 0 0 .45rem; max-width: 64ch; }
+.trn-ask { font-size: 1.05rem; }
+.trn-vis { margin: .6rem 0; background: #fff; border: 1px solid var(--rule-soft); border-radius: var(--r-sm); padding: .35rem .4rem; }
+.trn-vis svg.viz { max-height: 22rem; margin: 0 auto; }
+.trn-steps { list-style: none; margin: .8rem 0 .4rem; padding: 0; display: grid; gap: .55rem; counter-reset: ts; }
+.trn-steps:empty { margin: 0; }
+.trn-steps li { counter-increment: ts; display: grid; grid-template-columns: 1.9rem 1fr; gap: .12rem .65rem; margin: 0; max-width: none; align-items: start; }
+.trn-steps li::before { content: counter(ts); grid-row: span 2; font: 700 1.2rem/1.6rem var(--display); color: var(--on-fill); background: var(--acc); border-radius: 6px; text-align: center; height: 1.6rem; }
+.trn-steps li p { margin: 0; grid-column: 2; }
+.trn-calc.formula { display: block; width: fit-content; max-width: 100%; margin: .1rem 0 .1rem; font-size: 1.08rem; overflow-wrap: anywhere; }
+.trn-blk { grid-column: 2; margin-top: .3rem; }
+.trn-blk .tbl-wrap { margin: .3rem 0; }
+.trn-blk table.tbl { font-size: .9rem; }
+.trn-ctl { margin-top: .6rem; }
+.trn-in { max-width: 22rem; font-size: .95rem; color: var(--ink); }
+.trn-in input[type="number"] { width: 9.5rem; font-size: 1.05rem; }
+.trn-choices { display: flex; flex-wrap: wrap; gap: .45rem; }
+.trn-choices .chip[aria-checked="true"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.trn-final { margin-top: .8rem; }
+.trn-dots { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: .3rem; }
+.trn-dot { width: .62rem; height: .62rem; border-radius: 50%; box-sizing: border-box; }
+.trn-dot.r { background: var(--belt); }
+.trn-dot.w { border: 2px solid var(--ooc); }
+@media (prefers-reduced-motion: no-preference) {
+  .trn-steps li.new { animation: trn-in .35s ease-out; }
+}
+@keyframes trn-in { from { opacity: 0; transform: translateY(6px); } }
+.trn-sum { font-size: 1.05rem; margin: .2rem 0 1rem; }
+.trn-run:not(:empty) { margin: 1.1rem 0 1.6rem; scroll-margin-top: 5rem; outline: none; }
+.trn-runbar { margin-bottom: .55rem; }
+.trn-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .6rem; margin: .8rem 0 1rem; }
+.trn-tile { display: grid; gap: .2rem; text-align: left; padding: .65rem .8rem; min-height: 4.8rem; border: 1px solid var(--rule); border-left: 5px solid var(--tc); border-radius: var(--r-md); background: var(--raise); color: var(--ink); }
+.trn-tile:hover { background: var(--wash); border-color: var(--tc); }
+.trn-tt { font: 700 1.1rem/1.2 var(--display); }
+.trn-tm { font-size: .82rem; color: var(--ink-soft); }
+.trn-ts { display: flex; align-items: center; gap: .3rem; font-size: .8rem; }
+.trn-badge { padding: .04rem .5rem; border-radius: 999px; border: 1px solid var(--rule-strong); color: var(--ink-soft); }
+.st-solid .trn-badge { background: var(--belt-wash); border-color: var(--belt); color: var(--belt-deep); font-weight: 600; }
+.st-shaky .trn-badge { background: var(--limit-wash); border-color: var(--limit); color: var(--limit); font-weight: 600; }
+.trn-tbl td.on, .trn-tbl th.on { background: var(--limit-wash); font-weight: 700; }
+@media (max-width: 560px) {
+  .trn-story .tbl th, .trn-story .tbl td, .trn-blk .tbl th, .trn-blk .tbl td { padding: .32rem .35rem; }
+  .trn-story table.tbl, .trn-blk table.tbl { font-size: .8rem; }
+  .trn-story .tbl thead th, .trn-blk .tbl thead th { font-size: .88rem; }
+  .trn-steps li { grid-template-columns: 1.6rem 1fr; gap: .12rem .5rem; }
+  .trn-vis { padding: .25rem; }
+}
+
 /* ---------- Print (formula sheet, binder inserts) ---------- */
 @media print {
   body { background: #fff; color: #000; font-size: 10.5pt; }

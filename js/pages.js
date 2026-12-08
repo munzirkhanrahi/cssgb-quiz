@@ -138,7 +138,7 @@
       <h1>Study map</h1>
       <p class="lede">All 24 handbook chapters, each topic paired with a picture or a working tool, the trap ASQ sets and the page to tab in your binder. Then practice with the 654 Claude Questions and the 1,000 Prep Questions. Everything shares one progress record, saved to your server.</p>
       <nav class="phase-strip" aria-label="Start a phase">${PHASES.map((p) => `<a class="ph${here === p.id ? " here" : ""}" href="#/${p.start}" style="--tc: var(--ph-${p.id}); --q: ${p.q}"><b>${p.name}</b><span>Chapters ${p.chs}</span><span class="w">${p.q} of 100 on the exam</span></a>`).join("")}</nav>
-      <div class="row">${link("#/traps", "Open the traps lab")}${link("#/binder", "See what to tab")}</div>
+      <div class="row">${link("#/trainer", "Work the math step by step")}${link("#/traps", "Open the traps lab")}${link("#/binder", "See what to tab")}</div>
       ${continueLink()}
       <div data-drill="trend"></div>
       <div class="practice-grid">
@@ -701,5 +701,12 @@
         <li><b>OEE:</b> multiply the three factors; remove planned downtime before availability.</li>
       </ul>
       <p><a href="#/formulas">Print the formula sheet</a> and file it in your binder.</p>`
+  });
+
+  /* ---------- Trainer: the page lists the skills; the engine and each chapter's examples load on demand (trainer.js) ---------- */
+  G.page("trainer", {
+    title: "Trainer: worked math",
+    render: () => G.tr.pageHtml(),
+    after: (sheet) => G.tr.pageMount(sheet)
   });
 })();

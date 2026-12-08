@@ -58,6 +58,7 @@ G.chapter({
           ["Mean, σ known", "x̄ ± Z<sub>α/2</sub>·σ/√n", "$78.25 ± 1.96 × 37.50/√32 = $65.25 to $91.25"],
           ["Mean, σ unknown", "x̄ ± t<sub>α/2, n−1</sub>·s/√n", "n = 25: $78.25 ± 2.064 × 37.50/5 = $62.77 to $93.73"]
         ])}
+        ${G.w("tr-ttest1")}
         ${G.w("meantest")}
         ${G.flag(`<p>The saw-blade example ends “declare that there is no change since the blade change” (p. 306). Failing to reject only means the data don't show a decrease at α = 0.10.</p>`)}`
     },

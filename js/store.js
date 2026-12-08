@@ -46,6 +46,7 @@
                  session = the quiz in progress, resumes on any laptop; last change wins
        learn:    rev { "ch10/maps": {v,t} }   best { ch10: 6 }    w { "ch10/pareto10": {e,t} }
                  check { ch10: {a,s,h,t} }    last {h,t}
+                 drills [[time, skillId, 1 | 0], ...]   every trainer problem answered, right (1) or not (0)
      ===================================================================== */
   const blankBank = () => ({ selected: [], selectedT: 0, session: null });
   const blank = () => ({
@@ -55,7 +56,7 @@
     settings: Object.assign({}, DEFAULT_SETTINGS),
     settingsT: 0,
     banks: { claude: blankBank(), prep: blankBank() },
-    learn: { rev: {}, best: {}, w: {}, check: {}, last: null },
+    learn: { rev: {}, best: {}, w: {}, check: {}, drills: [], last: null },
   });
 
   const num = (x) => (typeof x === "number" && isFinite(x) ? x : 0);
@@ -95,9 +96,22 @@
     }
     return out;
   }
+  const DRILLS_MAX = 5000;
   function cleanLearn(raw) {
-    const out = { rev: {}, best: {}, w: {}, check: {}, last: null };
+    const out = { rev: {}, best: {}, w: {}, check: {}, drills: [], last: null };
     if (!isObj(raw)) return out;
+    if (Array.isArray(raw.drills)) {
+      const seen = new Set();
+      for (const d of raw.drills) {
+        if (!Array.isArray(d) || typeof d[0] !== "number" || !isFinite(d[0]) || typeof d[1] !== "string" || !/^[a-z0-9]{2,24}$/.test(d[1]) || (d[2] !== 0 && d[2] !== 1)) continue;
+        const key = d[0] + "|" + d[1];
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.drills.push([d[0], d[1], d[2]]);
+      }
+      out.drills.sort((a, b) => a[0] - b[0]);
+      if (out.drills.length > DRILLS_MAX) out.drills = out.drills.slice(-DRILLS_MAX);
+    }
     if (isObj(raw.w)) {
       for (const [k, r] of Object.entries(raw.w)) {
         if (!/^[a-z0-9-]{1,20}\/[a-z0-9]{1,30}(-\d{1,2})?$/.test(k) || !r) continue;
@@ -219,6 +233,10 @@
     L.best = Object.assign({}, a.learn.best);
     for (const [k, n] of Object.entries(b.learn.best)) if (n > (L.best[k] || 0)) L.best[k] = n;
     L.last = newer(a.learn.last, b.learn.last);
+    const dk = new Map();
+    for (const d of a.learn.drills) dk.set(d[0] + "|" + d[1], d);
+    for (const d of b.learn.drills) if (!dk.has(d[0] + "|" + d[1])) dk.set(d[0] + "|" + d[1], d);
+    L.drills = Array.from(dk.values()).sort((p, q) => p[0] - q[0]).slice(-DRILLS_MAX);
     return out;
   }
 
@@ -232,6 +250,7 @@
       Object.keys(s.saved).length, maxT(s.saved), s.settingsT, bankPart.join(";"),
       Object.keys(L.rev).length, maxT(L.rev), Object.keys(L.best).length, Object.values(L.best).reduce((a, n) => a + n, 0),
       Object.keys(L.w).length, maxT(L.w), Object.keys(L.check).length, maxT(L.check), L.last ? L.last.t : 0,
+      L.drills.length, L.drills.length ? L.drills[L.drills.length - 1][0] : 0,
     ].join("|");
   }
 
@@ -240,7 +259,7 @@
     let m = s.attempts.length ? s.attempts[s.attempts.length - 1][0] : 0;
     const eat = (o) => { for (const r of Object.values(o)) if (r.t > m) m = r.t; };
     eat(s.saved); eat(L.rev); eat(L.w); eat(L.check);
-    m = Math.max(m, s.settingsT, L.last ? L.last.t : 0);
+    m = Math.max(m, s.settingsT, L.last ? L.last.t : 0, L.drills.length ? L.drills[L.drills.length - 1][0] : 0);
     for (const b of Object.values(s.banks)) m = Math.max(m, b.selectedT, b.session ? b.session.t : 0);
     return m;
   }
@@ -361,6 +380,18 @@
     setCheck(ch, rec) { L().check[ch] = Object.assign({}, rec, { t: now() }); commitSoon(150); },
     last: () => L().last,
     setLast(h) { L().last = { h, t: now() }; commitSoon(1500); },
+    // Trainer problems (see trainer.js): every answer is kept, right or not.
+    drill(id, ok) { L().drills.push([now(), id, ok ? 1 : 0]); if (L().drills.length > DRILLS_MAX) L().drills.shift(); commitSoon(300); },
+    // { skillId: { n: tries, ok: right, last: [most recent results, oldest first, up to 5] } }
+    drillStats() {
+      const m = {};
+      for (const [, id, ok] of L().drills) {
+        const r = m[id] || (m[id] = { n: 0, ok: 0, last: [] });
+        r.n++; r.ok += ok; r.last.push(ok); if (r.last.length > 5) r.last.shift();
+      }
+      return m;
+    },
+    drillCount: () => L().drills.length,
   };
 
   /* =====================================================================

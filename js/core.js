@@ -24,6 +24,7 @@
       scriptJobs[name] = new Promise((resolve, reject) => {
         const el = document.createElement("script");
         el.src = `js/${name}.js?v=${(G.index.v || {})[name] || ""}`;
+        el.async = false; // all of a page's scripts download side by side, but run in the order they were added
         el.onload = resolve;
         el.onerror = () => { delete scriptJobs[name]; reject(new Error("Couldn't load " + name)); };
         document.head.appendChild(el);
@@ -31,8 +32,9 @@
     }
     return scriptJobs[name];
   };
-  // Scripts depend on each other in order (helpers first), so load them one after another.
-  G.loadScripts = (names) => names.reduce((p, n) => p.then(() => G.loadScript(n)), Promise.resolve());
+  // Scripts depend on each other (helpers first). They are added in that order and, being async = false, run in that order too,
+  // while the downloads overlap instead of queueing one behind another.
+  G.loadScripts = (names) => Promise.all(names.map((n) => G.loadScript(n)));
   G.loadChapter = (id) => (G.chapters[id] ? Promise.resolve(G.chapters[id]) : G.loadScripts(G.index.bundles[id].concat(id)).then(() => G.chapters[id]));
 
   /* ---------- small notices ---------- */
@@ -112,6 +114,7 @@
     { id: "home", n: "Map", l: "Start here", c: "--cx", word: true },
     { id: "claude", n: "Claude", l: "Questions", c: "--belt", word: true },
     { id: "prep", n: "Prep", l: "Questions", c: "--belt", word: true },
+    { id: "trainer", n: "Trainer", l: "Worked math", c: "--c16", word: true },
     { gap: "Organization" },
     { id: "ch1", n: "1", l: "Goals, history", c: "--c1" },
     { id: "ch2", n: "2", l: "Lean", c: "--c2" },
@@ -360,6 +363,7 @@
       if (f) {
         try { f(el); } catch (e) { el.innerHTML = `<p class="feedback bad">This tool failed to load: ${G.esc(e.message)}</p>`; console.error(e); return; }
         seen[name] = (seen[name] || 0) + 1;
+        if (el.hasAttribute("data-nomem")) return; // the tool keeps its own record (the Trainer does)
         const key = `${page}/${name}${seen[name] > 1 ? "-" + seen[name] : ""}`;
         const mem = Store.learn.tool(key);
         if (mem && mem.length) replayTool(el, mem);
@@ -380,6 +384,7 @@
     drawTabs(sheet.dataset.view);
     G.$$("[data-rev]", sheet).forEach((el) => { el.checked = Store.learn.isReviewed(el.dataset.rev); });
     Quiz.panels(sheet);
+    if (G.tr && G.tr.refresh) G.tr.refresh(sheet);
   };
 
   /* Where you were reading: the topic at the top of the screen, saved as you scroll. */

@@ -53,6 +53,7 @@ G.chapter({
         <p>Least squares picks the line ŷ = a + bx that minimizes the sum of squared vertical distances from the points:</p>
         <p class="formula">b = [nΣxy − ΣxΣy] ÷ [nΣx² − (Σx)²] = S<sub>xy</sub> ÷ S<sub>xx</sub> &nbsp;&nbsp; a = ȳ − b·x̄</p>
         <p><b>Testing the slope:</b> H₀: β₁ = 0 (the equation isn't useful for predicting y). t = b ÷ (s ÷ √S<sub>xx</sub>), df = n − 2, where s = √[SSE ÷ (n − 2)] is the standard error of the estimate. Same conditions as for r.</p>
+        ${G.w("tr-regress")}
         ${G.w("regress")}
         ${G.table(["Interval at x₀", "Formula", "Answers"], [
           ["Confidence interval for the mean", "ŷ ± t·s·√[1/n + (x₀ − x̄)² ÷ S<sub>xx</sub>]", "Where is the average y for all units at x₀?"],

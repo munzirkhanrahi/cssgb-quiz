@@ -49,6 +49,7 @@ G.chapter({
           ["Ppk", "min[(USL − x̄), (x̄ − LSL)] ÷ 3s", "Overall s", "Performance at the nearer limit"],
           ["Cpm", "(USL − LSL) ÷ 6√[s² + (x̄ − T)²]", "Overall s plus distance from target", "When the target isn't the midpoint (fits such as clearance or interference)"]
         ])}
+        ${G.w("tr-cpk")}
         ${G.w("capcalc")}
         <h3>Reading the numbers</h3>
         <ul>
