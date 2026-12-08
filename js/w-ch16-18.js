@@ -394,7 +394,7 @@
       const pm = []; for (let k = 0; k <= n; k++) pm.push(s.binompmf(k, n, p0));
       const up = pm.slice(x).reduce((a, b) => a + b, 0), lo = pm.slice(0, x + 1).reduce((a, b) => a + b, 0), mir = Math.floor(2 * n * p0 - x + 1e-9), mir2 = Math.ceil(2 * n * p0 - x - 1e-9);
       const ex2 = x >= n * p0 ? up + (mir >= 0 ? pm.slice(0, mir + 1).reduce((a, b) => a + b, 0) : 0) : lo + (mir2 <= n ? pm.slice(Math.max(0, mir2)).reduce((a, b) => a + b, 0) : 0);
-      const ex = alt === "ne" ? Math.min(1, ex2) : alt === "gt" ? up : lo, zc = s.ninv(1 - al / 2), w = zc * Math.sqrt((ph * (1 - ph)) / n), [cl, ch] = G.clopper(x, n);
+      const ex = alt === "ne" ? Math.min(1, ex2) : alt === "gt" ? up : lo, zc = s.ninv(1 - al / 2), w = zc * Math.sqrt((ph * (1 - ph)) / n), [cl, ch] = s.clopper(x, n);
       const ok = n * p0 >= 5 && n * (1 - p0) >= 5;
       $("[data-ro]", el).innerHTML = G.ro("p̂", fmt(ph, 4), "x ÷ n") + G.ro("Z", fmt(z, 3), "(p̂ − p₀) ÷ √[p₀(1 − p₀)/n]", true) + G.ro("p-value (normal)", pfmt(p), ok ? "np₀ and n(1 − p₀) ≥ 5" : "approximation shaky") + G.ro("p-value (exact binomial)", pfmt(ex), alt === "ne" ? "both tails" : "one tail", !ok)
         + G.ro(`${Math.round(100 * (1 - al))}% CI (normal)`, `${fmt(ph - w, 3)} to ${fmt(ph + w, 3)}`, "p̂ ± Z√[p̂(1 − p̂)/n]") + G.ro("95% CI (exact)", `${fmt(cl, 4)} to ${fmt(ch, 4)}`, "Clopper-Pearson");

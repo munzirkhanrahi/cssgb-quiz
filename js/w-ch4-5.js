@@ -3,49 +3,6 @@
   "use strict";
   const { $, $$, esc } = G;
 
-  /* ---------- Shared: classify-each-item game ---------- */
-  // cfg: {title, hint, cats:[..], items:[{t, a (index or [indices]), why}], select:bool}
-  G.classifier = (el, cfg) => {
-    const done = new Array(cfg.items.length).fill(null);
-    const ok = (it, j) => (Array.isArray(it.a) ? it.a.includes(j) : it.a === j);
-    function draw() {
-      el.innerHTML = `<h4><span>${cfg.title}</span><span class="soft small" data-score></span></h4>
-        ${cfg.hint ? `<p class="hint">${cfg.hint}</p>` : ""}
-        <div class="sort-list">${cfg.items.map((it, i) => `
-          <div class="sort-item" data-i="${i}">
-            <p>${it.t}</p>
-            ${cfg.select
-              ? `<select aria-label="Your answer for item ${i + 1}"><option value="">Choose…</option>${cfg.cats.map((c, j) => `<option value="${j}">${c}</option>`).join("")}</select>`
-              : `<div class="chips" role="group" aria-label="Choose a category">${cfg.cats.map((c, j) => `<button type="button" class="chip" data-j="${j}">${c}</button>`).join("")}</div>`}
-            <p class="why" hidden></p>
-          </div>`).join("")}</div>
-        <div class="row" style="margin-top:.8rem"><button type="button" class="btn sm" data-reset>Reset</button></div>`;
-      $$(".sort-item", el).forEach((box) => {
-        const i = +box.dataset.i, it = cfg.items[i];
-        const answer = (j) => {
-          if (done[i] !== null) return;
-          done[i] = ok(it, j);
-          box.classList.add(done[i] ? "ok" : "no");
-          $$(".chip", box).forEach((c) => { const cj = +c.dataset.j; if (ok(it, cj)) c.classList.add("right"); else if (cj === j) c.classList.add("wrong"); c.disabled = true; });
-          const sel = $("select", box); if (sel) sel.disabled = true;
-          const right = Array.isArray(it.a) ? it.a.map((k) => cfg.cats[k]).join(" or ") : cfg.cats[it.a];
-          const w = $(".why", box); w.hidden = false;
-          w.innerHTML = `<b style="color:${done[i] ? "var(--belt-deep)" : "var(--ooc)"}">${done[i] ? "Right" : "Not quite"} — ${right}.</b> ${it.why || ""}`;
-          score();
-        };
-        $$(".chip", box).forEach((c) => c.addEventListener("click", () => answer(+c.dataset.j)));
-        const sel = $("select", box); if (sel) sel.addEventListener("change", () => sel.value !== "" && answer(+sel.value));
-      });
-      $("[data-reset]", el).addEventListener("click", () => { done.fill(null); draw(); });
-      score();
-    }
-    function score() {
-      const n = done.filter((d) => d !== null).length, r = done.filter((d) => d === true).length;
-      $("[data-score]", el).textContent = n ? `${r} of ${n} right` : `${cfg.items.length} items`;
-    }
-    draw();
-  };
-
   /* ---------- Ch4: which methodology? ---------- */
   G.W.method = (el) => {
     const N = {

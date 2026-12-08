@@ -127,9 +127,6 @@
   };
 
   /* Attribute agreement analysis */
-  const betainv = (p, a, b) => { let lo = 0, hi = 1; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (S().betai(a, b, m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
-  const cp95 = (x, n) => [x === 0 ? 0 : betainv(0.025, x, n - x + 1), x === n ? 1 : betainv(0.975, x + 1, n - x)];
-  G.clopper = cp95;
   G.W.attagree = (el) => {
     const D = { A: { within: 20, std: 16, ra: 3, ar: 1, mixed: 12 }, B: { within: 26, std: 25, ra: 0, ar: 1, mixed: 6 }, C: { within: 27, std: 25, ra: 0, ar: 2, mixed: 5 } };
     const N = 32, good = 26, bad = 6;
@@ -145,7 +142,7 @@
         return;
       }
       const W = 640, H = 220, L = 60, R = W - 20, T = 14, B = H - 34, y = (p) => B - ((p - 20) / 80) * (B - T), bw = 90;
-      const items = Object.entries(D).map(([k, d]) => { const x = view === "within" ? d.within : d.std, [lo, hi] = cp95(x, N); return [k, x, (100 * x) / N, lo * 100, hi * 100]; });
+      const items = Object.entries(D).map(([k, d]) => { const x = view === "within" ? d.within : d.std, [lo, hi] = S().clopper(x, N); return [k, x, (100 * x) / N, lo * 100, hi * 100]; });
       $("[data-out]", el).innerHTML = `<div class="vizscroll"><svg class="viz wide" viewBox="0 0 ${W} ${H}" role="img" aria-label="Percent agreement with 95% intervals">
         ${[20, 40, 60, 80, 100].map((v) => `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule-soft)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" class="t-soft">${v}%</text>`).join("")}
         ${items.map(([k, x, p, lo, hi], i) => { const cx = L + (i + 0.5) * ((R - L) / 3);

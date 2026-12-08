@@ -4,33 +4,8 @@
   const { $, $$, esc } = G;
   const S = () => G.st;
   const C = (name, cfg) => { G.W[name] = (el) => G.classifier(el, cfg); };
-  const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const gauss = (r) => { let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-  G.rng = rng; G.gauss = gauss;
+  const { rng, gauss, nice } = G; // shared helpers live in lib.js
   const fmt = (x, d = 3) => G.num(x, d);
-  const nice = (lo, hi, n = 5) => {
-    if (hi <= lo) hi = lo + 1;
-    const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), r = step0 / mag;
-    const step = (r >= 5 ? 10 : r >= 2 ? 5 : r >= 1 ? 2 : 1) * mag, t = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) t.push(+v.toPrecision(12));
-    return t;
-  };
-  // Shared plot frame: returns scale functions and the axis markup
-  G.frame = (o) => {
-    const W = o.W || 640, H = o.H || 260, L = o.L || 52, R = W - (o.R || 18), T = o.T || 14, B = H - (o.B || 40);
-    const x = (v) => L + ((v - o.x0) / (o.x1 - o.x0)) * (R - L), y = (v) => B - ((v - o.y0) / (o.y1 - o.y0)) * (B - T);
-    const xt = o.xticks || nice(o.x0, o.x1, 6), yt = o.yticks || nice(o.y0, o.y1, 4);
-    const xf = o.xf || ((v) => G.sig(v, 4)), yf = o.yf || ((v) => G.sig(v, 4));
-    const axes = `${yt.map((v) => `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule-soft)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" class="t-soft">${yf(v)}</text>`).join("")}
-      <line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="var(--ink-soft)"/>
-      ${xt.map((v) => `<text x="${x(v)}" y="${B + 15}" text-anchor="middle" font-size="11" class="t-soft">${xf(v)}</text>`).join("")}
-      ${o.xlab ? `<text x="${(L + R) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" class="t-soft">${o.xlab}</text>` : ""}
-      ${o.ylab ? `<text x="${L}" y="${T - 2}" font-size="11.5" class="t-soft" dy="-1">${o.ylab}</text>` : ""}`;
-    const wide = o.wide !== false;
-    return { W, H, L, R, T, B, x, y, axes, open: `${wide ? '<div class="vizscroll">' : ""}<svg class="viz${wide ? " wide" : ""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label || "chart")}">`, close: wide ? "</svg></div>" : "</svg>" };
-  };
-  G.nice = nice;
-
   /* =================== Chapter 10 =================== */
   const sym = (d) => `<svg viewBox="0 0 70 40" width="70" height="40" aria-hidden="true" style="vertical-align:middle;margin-right:.4rem">${d}</svg>`;
   const ST = 'fill="#fff" stroke="var(--ink)" stroke-width="2"';

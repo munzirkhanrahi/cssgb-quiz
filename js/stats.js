@@ -58,6 +58,9 @@
   st.fact = (n) => { let v = 1; for (let i = 2; i <= n; i++) v *= i; return v; };
   st.binompmf = (k, n, p) => (k < 0 || k > n ? 0 : p === 0 ? (k === 0 ? 1 : 0) : p === 1 ? (k === n ? 1 : 0) : Math.exp(st.lchoose(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p)));
   st.poispmf = (k, l) => (k < 0 ? 0 : l === 0 ? (k === 0 ? 1 : 0) : Math.exp(-l + k * Math.log(l) - st.lgamma(k + 1)));
+  // Clopper-Pearson (exact) 95% interval for x successes in n trials
+  st.betainv = (p, a, b) => { let lo = 0, hi = 1; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (st.betai(a, b, m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  st.clopper = (x, n) => [x === 0 ? 0 : st.betainv(0.025, x, n - x + 1), x === n ? 1 : st.betainv(0.975, x + 1, n - x)];
   // descriptive
   st.sum = (a) => a.reduce((s, x) => s + x, 0);
   st.mean = (a) => st.sum(a) / a.length;
