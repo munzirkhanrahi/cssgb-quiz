@@ -17,6 +17,20 @@ const call = (path, { method = "GET", key = "test-key-123", headers = {}, body, 
 let n = 0;
 const ok = (name) => console.log("  ok", ++n, name);
 
+// a secret pasted with stray whitespace still works
+{
+  const padded = new Miniflare({ modules: true, script, compatibilityDate: "2025-01-01", bindings: { ACCESS_KEY: "  padded-key-1 \n" }, d1Databases: { DB: "padded-db" } });
+  let r = await padded.dispatchFetch("http://worker.test/ping", { headers: { Authorization: "Bearer padded-key-1" } });
+  assert.equal(r.status, 200);
+  r = await padded.dispatchFetch("http://worker.test/ping", { headers: { Authorization: "Bearer padded-key" } });
+  assert.equal(r.status, 401);
+  const blank = new Miniflare({ modules: true, script, compatibilityDate: "2025-01-01", bindings: { ACCESS_KEY: "   " }, d1Databases: { DB: "blank-db" } });
+  r = await blank.dispatchFetch("http://worker.test/ping", { headers: { Authorization: "Bearer " } });
+  assert.equal(r.status, 401);
+  await padded.dispose(); await blank.dispose();
+  console.log("  ok 0 whitespace around the secret is ignored; an empty secret never matches");
+}
+
 // public landing + auth
 let r = await call("/", { key: null }); assert.equal(r.status, 200); ok("landing page is public");
 r = await call("/ping", { key: null }); assert.equal(r.status, 401); ok("ping without key -> 401");

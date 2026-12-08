@@ -61,11 +61,12 @@ const json = (request, env, obj, status = 200, extra = {}) =>
 async function keyOk(request, env) {
   const h = request.headers.get("Authorization") || "";
   const given = h.startsWith("Bearer ") ? h.slice(7) : "";
-  if (!env.ACCESS_KEY || !given) return false;
+  const want = String(env.ACCESS_KEY || "").trim(); // a stray space or newline from pasting the secret must not lock you out
+  if (!want || !given) return false;
   const enc = new TextEncoder();
   const [a, b] = await Promise.all([
     crypto.subtle.digest("SHA-256", enc.encode(given)),
-    crypto.subtle.digest("SHA-256", enc.encode(String(env.ACCESS_KEY))),
+    crypto.subtle.digest("SHA-256", enc.encode(want)),
   ]);
   const x = new Uint8Array(a), y = new Uint8Array(b);
   let d = 0;
