@@ -1,8 +1,9 @@
-/* CSSGB Prep — core: helpers, stats, router, chapter renderer, blind check engine.
-   The practice drill (js/drill.js) plugs into the router under #/drill. */
+/* CSSGB Prep — core: helpers, statistics, router, chapter renderer, blind check engine.
+   Progress is kept by js/store.js; the practice questions (js/quiz.js) plug into the router under
+   #/claude and #/prep; chapters and their tool scripts are loaded the first time they are opened. */
 (function () {
   "use strict";
-  const G = (window.G = { chapters: {}, order: [], W: {}, pages: {} });
+  const G = (window.G = { chapters: {}, W: {}, pages: {} });
 
   /* ---------- tiny helpers ---------- */
   G.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -16,23 +17,39 @@
   G.html = (el, s) => { el.innerHTML = s; return el; };
   G.LETTERS = ["A", "B", "C", "D", "E"];
 
-  /* ---------- storage (best-effort; never required) ----------
-     Fallback only: once js/drill.js loads, study progress moves into the drill's synced record
-     and G.persist is replaced. */
-  const KEY = "gbLearn.v1";
-  G.load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-  G.save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* private mode etc. */ } };
-  G.state = G.load();
-  G.state.rev = G.state.rev || {};
-  G.state.best = G.state.best || {};
-  G.state.w = G.state.w || {};         // what you did in each tool, replayed when the page opens
-  G.state.check = G.state.check || {}; // blind-check answers, submitted or not, and score history
-  G.state.last = G.state.last || null; // where you were reading
-  G.persist = () => G.save(G.state);
-  // Many small changes (a slider being dragged) are saved once they settle.
-  let persistTimer = null;
-  G.persistSoon = (ms = 400) => { clearTimeout(persistTimer); persistTimer = setTimeout(() => G.persist(), ms); };
-  window.addEventListener("pagehide", () => { if (persistTimer) { clearTimeout(persistTimer); G.persist(); } });
+  /* ---------- loading scripts on demand ---------- */
+  const scriptJobs = {};
+  G.loadScript = (name) => {
+    if (!scriptJobs[name]) {
+      scriptJobs[name] = new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = `js/${name}.js?v=${(G.index.v || {})[name] || ""}`;
+        el.onload = resolve;
+        el.onerror = () => { delete scriptJobs[name]; reject(new Error("Couldn't load " + name)); };
+        document.head.appendChild(el);
+      });
+    }
+    return scriptJobs[name];
+  };
+  // Scripts depend on each other in order (helpers first), so load them one after another.
+  G.loadScripts = (names) => names.reduce((p, n) => p.then(() => G.loadScript(n)), Promise.resolve());
+  G.loadChapter = (id) => (G.chapters[id] ? Promise.resolve(G.chapters[id]) : G.loadScripts(G.index.bundles[id].concat(id)).then(() => G.chapters[id]));
+
+  /* ---------- small notices ---------- */
+  let toastTimer;
+  G.toast = (msg) => {
+    let el = G.$(".toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "toast";
+      el.setAttribute("role", "status");
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  };
 
   /* ---------- statistics ---------- */
   // Complementary error function, Numerical Recipes erfcc (fractional error < 1.2e-7 everywhere, good in the tails)
@@ -86,13 +103,15 @@
   };
 
   /* ---------- registration ---------- */
-  G.chapter = (def) => { G.chapters[def.id] = def; G.order.push(def.id); };
+  G.chapter = (def) => { G.chapters[def.id] = def; };
   G.page = (id, def) => { G.pages[id] = def; };
 
   /* ---------- tabs ---------- */
+  // The binder dividers. Every chapter in a DMAIC phase shares that phase's colour (--c1 … --c24).
   const TABS = [
     { id: "home", n: "Map", l: "Start here", c: "--cx", word: true },
-    { id: "drill", n: "Drill", l: "Practice bank", c: "--belt", word: true },
+    { id: "claude", n: "Claude", l: "Questions", c: "--belt", word: true },
+    { id: "prep", n: "Prep", l: "Questions", c: "--belt", word: true },
     { gap: "Organization" },
     { id: "ch1", n: "1", l: "Goals, history", c: "--c1" },
     { id: "ch2", n: "2", l: "Lean", c: "--c2" },
@@ -134,12 +153,11 @@
     const nav = G.$("#tabs");
     nav.innerHTML = TABS.map((t) => {
       if (t.gap) return `<span class="tab-gap" aria-hidden="true">${t.gap}</span>`;
-      const best = G.state.best[t.id];
-      const ch = G.chapters[t.id];
-      const done = best && ch ? `<span class="done" title="Best blind-check score">${best}/${ch.check.length}</span>` : "";
-      const label = t.id === "drill" && window.Drill ? `${window.Drill.count()} questions` : t.l;
+      const best = Store.learn.best(t.id);
+      const meta = G.index.chapters[t.id];
+      const done = best && meta ? `<span class="done" title="Best blind-check score">${best}/${meta.nCheck}</span>` : "";
       return `<a class="tab" href="#/${t.id === "home" ? "" : t.id}" style="--tc: var(${t.c})" ${t.id === active ? 'aria-current="page"' : ""}>
-        <span class="${t.word ? "tab-w" : "tab-n"}">${t.n}</span><span class="tab-l">${label}</span>${done}</a>`;
+        <span class="${t.word ? "tab-w" : "tab-n"}">${t.n}</span><span class="tab-l">${t.l}</span>${done}</a>`;
     }).join("");
   }
   G.drawTabs = drawTabs;
@@ -147,6 +165,7 @@
   /* ---------- chapter renderer ---------- */
   function renderChapter(ch) {
     const secs = ch.sections;
+    const nDrill = Quiz.chapterCount(ch.num);
     const toc = secs.map((s) => `<li><a href="#/${ch.id}/${s.id}"><span class="lvdot lv-${s.level}" title="${s.level}"></span><span class="tl">${s.title}</span>${s.hy ? '<span class="hymark" title="High yield">HY</span>' : ""}</a></li>`).join("");
     const body = secs.map((s) => `
       <section class="topic" id="${ch.id}-${s.id}" aria-labelledby="${ch.id}-${s.id}-h">
@@ -158,7 +177,7 @@
           ${s.pages ? `<span class="pill pg">Handbook p. ${s.pages}</span>` : ""}
         </div>
         ${s.html}
-        <label class="reviewed noprint"><input type="checkbox" data-rev="${ch.id}/${s.id}" ${G.state.rev[ch.id + "/" + s.id] ? "checked" : ""}> I can explain this without looking</label>
+        <label class="reviewed noprint"><input type="checkbox" data-rev="${ch.id}/${s.id}" ${Store.learn.isReviewed(ch.id + "/" + s.id) ? "checked" : ""}> I can explain this without looking</label>
       </section>`).join("");
     return `
       <header class="ch-head">
@@ -167,16 +186,16 @@
         <p class="lede">${ch.lede}</p>
       </header>
       <div class="legend small" aria-hidden="true">${["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"].filter((l) => secs.some((x) => x.level === l)).map((l) => `<span><i class="dot lvdot lv-${l}" style="width:10px;height:10px;border-radius:50%;display:inline-block"></i>${l}</span>`).join("")}<span><b>HY</b> high yield</span></div>
-      <ul class="toc">${toc}<li><a href="#/${ch.id}/check"><span class="lvdot" style="background:var(--ink)"></span><span class="tl">Blind check (${ch.check.length} questions)</span></a></li>${window.Drill ? `<li><a href="#/${ch.id}/drill"><span class="lvdot" style="background:var(--belt)"></span><span class="tl">Drill questions (${window.Drill.chapterCount(ch.num)})</span></a></li>` : ""}</ul>
+      <ul class="toc">${toc}<li><a href="#/${ch.id}/check"><span class="lvdot" style="background:var(--ink)"></span><span class="tl">Blind check (${ch.check.length} questions)</span></a></li>${nDrill ? `<li><a href="#/${ch.id}/drill"><span class="lvdot" style="background:var(--belt)"></span><span class="tl">Claude questions (${nDrill})</span></a></li>` : ""}</ul>
       ${body}
       <section class="check" id="${ch.id}-check" aria-labelledby="${ch.id}-check-h">
         <h2 id="${ch.id}-check-h">Blind check</h2>
         <p class="soft">Answer every question first. The key and the reasoning behind each wrong option appear only after you submit.</p>
         <div data-check="${ch.id}"></div>
       </section>
-      ${window.Drill ? `<section class="practice" id="${ch.id}-drill" aria-labelledby="${ch.id}-drill-h">
-        <h2 id="${ch.id}-drill-h">Drill questions</h2>
-        <p class="soft">For volume: the practice bank's Chapter ${ch.num} questions, scored and saved with the rest of your drill history.</p>
+      ${nDrill ? `<section class="practice" id="${ch.id}-drill" aria-labelledby="${ch.id}-drill-h">
+        <h2 id="${ch.id}-drill-h">Claude questions</h2>
+        <p class="soft">For volume: the Claude Questions bank's Chapter ${ch.num} questions, scored and saved with the rest of your practice history.</p>
         <div data-drill="chapter:${ch.num}"></div>
       </section>` : ""}
       <p class="foot">Study notes written in plain language from the ASQ CSSGB Handbook chapter and the 2022 CSSGB Body of Knowledge. Page numbers match your handbook copy.</p>`;
@@ -184,7 +203,7 @@
 
   /* ---------- blind check engine ---------- */
   G.mountCheck = (root, chId, qs) => {
-    const saved = G.state.check[chId];
+    const saved = Store.learn.check(chId);
     const answers = new Array(qs.length).fill(null);
     let submitted = false;
     let hist = [];
@@ -193,7 +212,7 @@
       submitted = saved.s === 1 && answers.every((a) => a !== null);
       hist = Array.isArray(saved.h) ? saved.h.slice(-30) : [];
     }
-    const remember = () => { G.state.check[chId] = { a: answers.slice(), s: submitted ? 1 : 0, h: hist.slice(-30), t: Date.now() }; G.persistSoon(150); };
+    const remember = () => Store.learn.setCheck(chId, { a: answers.slice(), s: submitted ? 1 : 0, h: hist.slice(-30) });
     function draw() {
       root.innerHTML = `
         <form class="qs" novalidate>
@@ -227,7 +246,7 @@
         submitted = true;
         const score = qs.reduce((s, q, i) => s + (answers[i] === q.a ? 1 : 0), 0);
         hist.push([Date.now(), score]);
-        G.state.best[chId] = Math.max(G.state.best[chId] || 0, score); remember(); G.persist(); drawTabs(chId);
+        Store.learn.raiseBest(chId, score); remember(); Store.flushSoon(); drawTabs(chId);
         draw();
         renderKey(score);
       });
@@ -283,8 +302,8 @@
     return null;
   }
   function trackTool(el, key) {
-    let log = (G.state.w[key] && Array.isArray(G.state.w[key].e)) ? G.state.w[key].e.slice() : [];
-    const save = () => { G.state.w[key] = { e: log, t: Date.now() }; G.persistSoon(); };
+    let log = (Store.learn.tool(key) || []).slice();
+    const save = () => Store.learn.setTool(key, log);
     const push = (ev) => { if (log.length < W_MAX) { log.push(ev); save(); } };
     el.addEventListener("click", (e) => {
       if (replaying) return;
@@ -342,25 +361,25 @@
         try { f(el); } catch (e) { el.innerHTML = `<p class="feedback bad">This tool failed to load: ${G.esc(e.message)}</p>`; console.error(e); return; }
         seen[name] = (seen[name] || 0) + 1;
         const key = `${page}/${name}${seen[name] > 1 ? "-" + seen[name] : ""}`;
-        const mem = G.state.w[key];
-        if (mem && Array.isArray(mem.e) && mem.e.length) replayTool(el, mem.e);
+        const mem = Store.learn.tool(key);
+        if (mem && mem.length) replayTool(el, mem);
         trackTool(el, key);
       }
       else el.innerHTML = `<p class="feedback bad">Missing tool: ${G.esc(name)}</p>`;
     });
     G.$$("[data-check]", root).forEach((el) => { const ch = G.chapters[el.dataset.check]; G.mountCheck(el, ch.id, ch.check); });
-    G.$$("[data-rev]", root).forEach((el) => el.addEventListener("change", () => { G.state.rev[el.dataset.rev] = el.checked; G.persist(); }));
-    if (window.Drill) window.Drill.fill(root);
+    G.$$("[data-rev]", root).forEach((el) => el.addEventListener("change", () => Store.learn.setReviewed(el.dataset.rev, el.checked)));
+    Quiz.panels(root);
   };
 
-  /* Progress changed elsewhere (another device, another tab, a backup file): update what's on screen
+  /* Progress changed elsewhere (another laptop, another tab, a backup file): update what's on screen
      without re-rendering, so open tools keep their state. */
   G.refreshProgress = () => {
     const sheet = G.$("#sheet");
     if (!sheet) return;
     drawTabs(sheet.dataset.view);
-    G.$$("[data-rev]", sheet).forEach((el) => { el.checked = !!G.state.rev[el.dataset.rev]; });
-    if (window.Drill) window.Drill.fill(sheet);
+    G.$$("[data-rev]", sheet).forEach((el) => { el.checked = Store.learn.isReviewed(el.dataset.rev); });
+    Quiz.panels(sheet);
   };
 
   /* Where you were reading: the topic at the top of the screen, saved as you scroll. */
@@ -368,14 +387,13 @@
   function notePosition() {
     const sheet = G.$("#sheet");
     const key = sheet && sheet.dataset.view;
-    if (!key || key === "home" || key === "drill") return;
+    if (!key || !G.index.chapters[key]) return;
     let sec = "";
     G.$$("section[id]", sheet).forEach((s) => { if (s.getBoundingClientRect().top < 140 && s.id.startsWith(key + "-")) sec = s.id.slice(key.length + 1); });
     const h = `#/${key}${sec ? "/" + sec : ""}`;
-    if (!G.state.last || G.state.last.h !== h) { G.state.last = { h, t: Date.now() }; savePosSoon(); }
+    const last = Store.learn.last();
+    if (!last || last.h !== h) Store.learn.setLast(h);
   }
-  let posSaveTimer = null;
-  const savePosSoon = () => { if (!posSaveTimer) posSaveTimer = setTimeout(() => { posSaveTimer = null; G.persist(); }, 1500); };
   window.addEventListener("scroll", () => { clearTimeout(posTimer); posTimer = setTimeout(notePosition, 400); }, { passive: true });
 
   /* The phone tab bar is fixed to the bottom; sticky bars sit just above it. */
@@ -387,44 +405,98 @@
     document.documentElement.style.setProperty("--tabbar-h", `${Math.round(h)}px`);
   }
 
+  // The page's accent colour. --acc follows the light/dark theme; --acc-l is always the light-mode tone, for the light tool panels.
+  function setAcc(name) {
+    const st = document.documentElement.style;
+    st.setProperty("--acc", `var(${name})`);
+    st.setProperty("--acc-l", `var(${name}-l)`);
+  }
+
+  /* ---------- light / dark ---------- */
+  const THEME_KEY = "gb.theme";
+  const dark = () => document.documentElement.dataset.theme === "dark";
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = t === "dark" ? "#0D1A24" : "#0D2F2B";
+    const b = G.$("#theme-btn");
+    if (b) { b.setAttribute("aria-pressed", String(t === "dark")); b.title = t === "dark" ? "Switch to light" : "Switch to dark"; }
+  }
+  G.toggleTheme = () => {
+    const t = dark() ? "light" : "dark";
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* ignore */ }
+    applyTheme(t);
+  };
+
   /* ---------- router ---------- */
-  // Bookmarks from the old stand-alone drill app (#/quiz, #/results, #/saved, #/sync)
-  const OLD_DRILL = { quiz: 1, results: 1, saved: 1, sync: 1 };
-  function route() {
-    const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const BANKS = { claude: 1, prep: 1 };
+  const OLD_DRILL = { quiz: 1, results: 1, saved: 1 }; // bookmarks from the stand-alone drill app
+  let routeSeq = 0;
+  const PLACE = (msg) => `<p class="loading" role="status">${msg}</p>`;
+
+  async function route() {
+    const seq = ++routeSeq;
+    const raw = location.hash.replace(/^#\/?/, "");
+    const [path, query] = raw.split("?");
+    const parts = path.split("/").filter(Boolean);
     const id = parts[0] || "home";
     const sec = parts[1];
     const sheet = G.$("#sheet");
-    if (OLD_DRILL[id] && window.Drill) { location.replace(`#/drill/${id}`); return; }
-    if (id === "drill" && window.Drill) {
-      const view = sec || "home";
-      const first = sheet.dataset.view !== "drill";
+
+    if (id === "drill") { location.replace(sec === "sync" ? "#/sync" : `#/claude${sec ? "/" + sec : ""}`); return; }
+    if (OLD_DRILL[id]) { location.replace(`#/claude/${id}`); return; }
+
+    // The question banks and the sync page
+    if (BANKS[id] || id === "sync") {
+      const first = sheet.dataset.view !== id;
+      document.documentElement.dataset.route = id + (BANKS[id] ? "-" + (sec || "home") : "");
       if (first) {
-        sheet.dataset.view = "drill";
-        document.documentElement.style.setProperty("--acc", `var(${G.colorOf("drill")})`);
-        sheet.innerHTML = '<div class="drill" id="drill"></div>';
-        drawTabs("drill");
+        sheet.dataset.view = id;
+        setAcc(id === "sync" ? "--cx" : "--belt");
+        sheet.innerHTML = '<div class="drill" id="quiz"></div>';
+        drawTabs(id);
       }
-      document.documentElement.dataset.route = `drill-${view}`;
-      document.title = `${window.Drill.title(view)} | CSSGB Prep`;
-      window.Drill.show(view, G.$("#drill", sheet));
-      if (first && view !== "quiz") sheet.focus({ preventScroll: true });
+      const host = G.$("#quiz", sheet);
+      if (BANKS[id]) {
+        document.title = `${Quiz.title(id, sec || "home")} | CSSGB Prep`;
+        Quiz.show(id, sec, host);
+      } else {
+        document.title = "Sync and backup | CSSGB Prep";
+        host.innerHTML = PLACE("Loading…");
+        try { await G.loadScript("sync"); } catch (e) { host.innerHTML = PLACE("Couldn't load this page. Check your connection and reload."); return; }
+        if (seq !== routeSeq) return;
+        window.SyncPage.show(host, new URLSearchParams(query || ""));
+      }
+      if (first && (!BANKS[id] || sec !== "quiz")) sheet.focus({ preventScroll: true });
       syncTabbar();
       return;
     }
-    document.documentElement.dataset.route = G.chapters[id] || G.pages[id] ? id : "home";
-    let html, title;
-    if (G.chapters[id]) { html = renderChapter(G.chapters[id]); title = `Ch ${G.chapters[id].num} ${G.chapters[id].title}`; }
-    else if (G.pages[id]) { html = G.pages[id].render(); title = G.pages[id].title; }
-    else { html = G.pages.home.render(); title = G.pages.home.title; }
-    const key = G.chapters[id] || G.pages[id] ? id : "home";
+
+    // Chapters and pages
+    const known = G.index.chapters[id] || G.pages[id];
+    const key = known ? id : "home";
+    document.documentElement.dataset.route = key;
+    const needs = G.index.chapters[key] ? null : (G.index.pageNeeds || {})[key];
     if (sheet.dataset.view !== key) {
       sheet.dataset.view = key;
-      document.documentElement.style.setProperty("--acc", `var(${G.colorOf(key)})`);
+      setAcc(G.colorOf(key));
+      drawTabs(key);
+      if (G.index.chapters[key] && !G.chapters[key] || needs) sheet.innerHTML = PLACE("Loading…");
+      try {
+        if (G.index.chapters[key]) await G.loadChapter(key);
+        else if (needs) await G.loadScripts(needs);
+      } catch (e) {
+        if (seq === routeSeq) sheet.innerHTML = PLACE("Couldn't load this page. Check your connection and reload.");
+        sheet.dataset.view = "";
+        return;
+      }
+      if (seq !== routeSeq) return;
+      let html, title;
+      if (G.chapters[key]) { html = renderChapter(G.chapters[key]); title = `Ch ${G.chapters[key].num} ${G.chapters[key].title}`; }
+      else { const pg = G.pages[key] || G.pages.home; html = pg.render(); title = pg.title; }
       sheet.innerHTML = html;
       G.mountAll(sheet);
       if (G.pages[key] && G.pages[key].after) G.pages[key].after(sheet);
-      drawTabs(key);
       document.title = `${title} | CSSGB Prep`;
       if (!sec) { window.scrollTo(0, 0); sheet.focus({ preventScroll: true }); }
     }
@@ -435,7 +507,14 @@
     syncTabbar();
     setTimeout(notePosition, 600);
   }
+
   G.boot = () => {
+    G.meta = G.index.chapters;
+    applyTheme(document.documentElement.dataset.theme || "light");
+    const chip = G.$("#top-sync");
+    if (chip) chip.innerHTML = Store.chipHtml();
+    const tb = G.$("#theme-btn");
+    if (tb) tb.addEventListener("click", G.toggleTheme);
     window.addEventListener("hashchange", route);
     window.addEventListener("resize", syncTabbar);
     route();

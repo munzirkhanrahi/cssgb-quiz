@@ -4,64 +4,53 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CSSGB Prep</title>
-  <meta name="description" content="Study the whole CSSGB Body of Knowledge visually, chapter by chapter, and drill 654 Six Sigma Green Belt practice questions with explanations. One site, one progress record.">
-  <meta name="theme-color" content="#2E7D4F">
+  <meta name="description" content="Study the whole CSSGB Body of Knowledge visually, chapter by chapter, and practice 1,654 Six Sigma Green Belt questions with explanations. One site, one progress record.">
+  <meta name="theme-color" content="#0D2F2B">
+  <script>
+    /* light or dark before the first paint: the saved choice, else the system setting */
+    (function () {
+      var t = "light";
+      try {
+        t = localStorage.getItem("gb.theme");
+        if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      } catch (e) { t = "light"; }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="site.css">
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css?v=422c8884">
 </head>
 <body>
   <a class="skip" href="#sheet">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="CSSGB Prep, home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M5 20l5.5-5 5 3.5L21 11l6 4" fill="none" stroke="var(--on-brand)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="15" r="2.6" fill="var(--on-brand)"/></svg>
+      <span>CSSGB Prep</span>
+    </a>
+    <div class="top-right">
+      <span id="top-sync"></span>
+      <button class="icon-btn" id="theme-btn" type="button" aria-pressed="false" aria-label="Dark mode" title="Switch to dark">
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
   <div class="shell">
     <main class="sheet" id="sheet" tabindex="-1">
       <noscript><p>This site needs JavaScript turned on.</p></noscript>
     </main>
     <nav class="tabs" id="tabs" aria-label="Binder tabs"></nav>
   </div>
-  <input type="file" id="restore-file" accept="application/json,.json" hidden>
-  <script src="js/core.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/w-ch1-3.js"></script>
-  <script src="js/w-ch4-5.js"></script>
-  <script src="js/w-ch6-7.js"></script>
-  <script src="js/w-ch8-9.js"></script>
-  <script src="js/w-ch10-13.js"></script>
-  <script src="js/w-ch14-15.js"></script>
-  <script src="js/w-ch16-18.js"></script>
-  <script src="js/w-ch19-21.js"></script>
-  <script src="js/w-ch22-24.js"></script>
-  <script src="js/ch1.js"></script>
-  <script src="js/ch2.js"></script>
-  <script src="js/ch3.js"></script>
-  <script src="js/ch4.js"></script>
-  <script src="js/ch5.js"></script>
-  <script src="js/ch6.js"></script>
-  <script src="js/ch7.js"></script>
-  <script src="js/ch8.js"></script>
-  <script src="js/ch9.js"></script>
-  <script src="js/ch10.js"></script>
-  <script src="js/ch11.js"></script>
-  <script src="js/ch12.js"></script>
-  <script src="js/ch13.js"></script>
-  <script src="js/ch14.js"></script>
-  <script src="js/ch15.js"></script>
-  <script src="js/ch16.js"></script>
-  <script src="js/ch17.js"></script>
-  <script src="js/ch18.js"></script>
-  <script src="js/ch19.js"></script>
-  <script src="js/ch20.js"></script>
-  <script src="js/ch21.js"></script>
-  <script src="js/ch22.js"></script>
-  <script src="js/ch23.js"></script>
-  <script src="js/ch24.js"></script>
-  <script src="js/pages.js"></script>
-  <script src="questions.js"></script>
-  <script src="js/drill.js"></script>
+  <script src="js/core.js?v=2a4c3331"></script>
+  <script src="js/index.js?v=bae615ca"></script>
+  <script src="js/store.js?v=3745074d"></script>
+  <script src="js/quiz.js?v=6b9a13ea"></script>
+  <script src="js/pages.js?v=110a2610"></script>
   <script>G.boot();</script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 G.chapter({
   id: "ch18", num: 18, title: "Additional Analysis Methods", bok: "IV.C", pages: "329–333", drill: 33,
-  lede: "Two Analyze-level topics: baseline the gap between current and future state, and find the true root cause. The short chapter carries a lot of questions (33 in the drill bank) — expect scenarios about when to stop asking why, AND vs OR logic, and which tool fits the problem.",
+  lede: "Two Analyze-level topics: baseline the gap between current and future state, and find the true root cause. The short chapter carries a lot of questions (33 in the Claude Questions bank) — expect scenarios about when to stop asking why, AND vs OR logic, and which tool fits the problem.",
   sections: [
     {
       id: "gap", title: "Gap analysis", bok: "IV.C.1", level: "Analyze", hy: true, pages: "329–330",

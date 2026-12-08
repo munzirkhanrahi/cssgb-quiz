@@ -5,8 +5,8 @@
   const CC = {};
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24].forEach((n) => { CC["ch" + n] = "--c" + n; });
   const PHASE_OF = (ch) => { const n = +ch.slice(2); return n <= 3 ? "org" : n <= 9 ? "define" : n <= 15 ? "measure" : n <= 18 ? "analyze" : n <= 21 ? "improve" : "control"; };
-  const secTitle = (ch, sec) => G.chapters[ch].sections.find((s) => s.id === sec).title;
-  const link = (href, label, primary) => `<a class="btn${primary ? " primary" : ""}" href="${href}" style="display:inline-flex;align-items:center;text-decoration:none">${label}</a>`;
+  const secTitle = (ch, sec) => G.meta[ch].sections.find((s) => s.id === sec).title;
+  const link = (href, label, primary) => `<a class="btn${primary ? " primary" : ""}" href="${href}">${label}</a>`;
 
   /* ---------- Home ---------- */
   const PHASES = [
@@ -131,35 +131,44 @@
   const LEVELS = [["Remember", "recall a term"], ["Understand", "recognise and interpret"], ["Apply", "use it in a scenario"], ["Analyze", "break down scenarios and calculate"], ["Evaluate", "judge results against criteria"], ["Create", "build a chart, plan or study"]];
   G.page("home", {
     title: "Phase map",
-    render: () => `
-      <h1>CSSGB Prep</h1>
-      <p class="lede">Study the whole CSSGB Body of Knowledge — all 24 handbook chapters, every topic paired with a picture or a working tool, the trap ASQ sets and the page to tab in your binder — then drill the practice bank. Both keep one progress record.</p>
-      <div class="row" style="margin-top:1rem">${PHASES.map((p) => link("#/" + p.start, `Start ${p.name} (Ch ${G.chapters[p.start].num})`, p.id === "org" && !continueLink())).join("")}${link("#/traps", "Open the traps lab")}${link("#/binder", "See what to tab")}</div>
+    render: () => {
+    const lastId = ((Store.learn.last() || {}).h || "").split("/")[1] || "";
+    const here = /^ch\d+$/.test(lastId) ? PHASE_OF(lastId) : "";
+    return `
+      <h1>Study map</h1>
+      <p class="lede">All 24 handbook chapters, each topic paired with a picture or a working tool, the trap ASQ sets and the page to tab in your binder. Then practice with the 654 Claude Questions and the 1,000 Prep Questions. Everything shares one progress record, saved to your server.</p>
+      <nav class="phase-strip" aria-label="Start a phase">${PHASES.map((p) => `<a class="ph${here === p.id ? " here" : ""}" href="#/${p.start}" style="--tc: var(--ph-${p.id}); --q: ${p.q}"><b>${p.name}</b><span>Chapters ${p.chs}</span><span class="w">${p.q} of 100 on the exam</span></a>`).join("")}</nav>
+      <div class="row">${link("#/traps", "Open the traps lab")}${link("#/binder", "See what to tab")}</div>
       ${continueLink()}
-      <div data-drill="home"></div>
+      <div data-drill="trend"></div>
+      <div class="practice-grid">
+        <div data-drill="panel:claude"></div>
+        <div data-drill="panel:prep"></div>
+      </div>
       <h2 style="margin-top:2rem">Where the depth is</h2>
       <p class="soft">Each tile is a BoK subtopic, shaded by the highest cognitive level ASQ will test. ASQ publishes phase totals, not a split by subtopic — so shading tells you <i>how</i> you'll be asked, not how often.</p>
       <div class="legend">${LEVELS.map(([l, d]) => `<span><i class="dot lvdot lv-${l}"></i>${l} — ${d}</span>`).join("")}</div>
       ${PHASES.map((p, pi) => `
-        <h3 class="phase-h">${p.label || p.name + " phase"} · ${p.q} questions · Chapters ${p.chs}</h3>
+        <h3 class="phase-h" style="--tc: var(--ph-${p.id})">${p.label || p.name + " phase"} · ${p.q} questions · Chapters ${p.chs}</h3>
         <div class="map anim">${p.rows.map(([ch, bok, items], r) => `
           <div class="map-row">
-            <a class="map-lab" href="#/${ch}" style="--tc: var(${CC[ch]})"><b>Ch ${G.chapters[ch].num} ${G.chapters[ch].title}</b><span>BoK ${bok}</span><span class="map-drill" data-drill="stat:${G.chapters[ch].num}"></span></a>
+            <a class="map-lab" href="#/${ch}" style="--tc: var(${CC[ch]})"><b>Ch ${G.meta[ch].num} ${G.meta[ch].title}</b><span>BoK ${bok}</span><span class="map-drill" data-drill="stat:${G.meta[ch].num}"></span></a>
             <div class="map-tiles">${items.map(([ref, name, lv, sec], i) => `<a class="mt lv-${lv}" href="#/${ch}/${sec}" style="animation-delay:${(pi * 12 + r * 4 + i) * 30}ms"><span class="r">${ref}</span><span>${name}</span><span class="lvl">${lv}</span></a>`).join("")}</div>
           </div>`).join("")}</div>`).join("")}
       <h2>Start with these</h2>
       <p class="soft">Ranked within each phase by how often they decide a question: calculations first, then the close-difference pairs ASQ builds distractors from.</p>
       ${PHASES.map((p) => `
-        <h3 class="phase-h">${p.name}</h3>
-        <ol class="mustlist">${MUST[p.id].map(([ch, sec, t]) => `<li style="--tc: var(${CC[ch]})"><a class="tagc" href="#/${ch}/${sec}">Ch ${G.chapters[ch].num}</a><p><a href="#/${ch}/${sec}">${secTitle(ch, sec)}</a> — ${t}</p></li>`).join("")}</ol>`).join("")}
+        <h3 class="phase-h" style="--tc: var(--ph-${p.id})">${p.name}</h3>
+        <ol class="mustlist">${MUST[p.id].map(([ch, sec, t]) => `<li style="--tc: var(${CC[ch]})"><a class="tagc" href="#/${ch}/${sec}">Ch ${G.meta[ch].num}</a><p><a href="#/${ch}/${sec}">${secTitle(ch, sec)}</a> — ${t}</p></li>`).join("")}</ol>`).join("")}
       <h2>How each topic is laid out</h2>
       <div class="grid3">
         ${G.trap("<p>The distractor ASQ is likely to use, and how to beat it.</p>")}
         ${G.tab("<p>What to tab or write in your handbook before exam day.</p>")}
         ${G.flag("<p>Where the handbook text or its scan is wrong, with the correct version.</p>")}
       </div>
-      <p>Each chapter ends with a <b>blind check</b> — answer everything, then see the key and why each wrong option is wrong — followed by that chapter's <b>drill questions</b> from the <a href="#/drill">practice bank</a>: 24 per Part I chapter, 22 per Define chapter, 27 per Measure chapter, 33 per Analyze and Improve chapter, and 30 per Control chapter.</p>
-      <p class="foot">Study notes in plain language from the ASQ CSSGB Handbook (Chapters 1–24) and the 2022 CSSGB Body of Knowledge. Topics you mark, blind-check scores and every drill answer are saved in this browser; <a href="#/drill/sync">turn on sync</a> to keep them in your GitHub account and use them on any device.</p>`
+      <p>Each chapter ends with a <b>blind check</b> — answer everything, then see the key and why each wrong option is wrong — followed by that chapter's <b>Claude Questions</b> from the <a href="#/claude">practice bank</a>: 24 per Part I chapter, 22 per Define chapter, 27 per Measure chapter, 33 per Analyze and Improve chapter, and 30 per Control chapter. The <a href="#/prep">Prep Questions</a> cover the six Body of Knowledge areas as a whole.</p>
+      <p class="foot">Study notes in plain language from the ASQ CSSGB Handbook (Chapters 1–24) and the 2022 CSSGB Body of Knowledge. Topics you mark, blind-check scores, tool settings and every answer are saved to your server, so any laptop picks up where you left off. <a href="#/sync">Sync and backup</a>.</p>`;
+    }
   });
 
   /* ---------- Traps lab ---------- */
@@ -293,17 +302,17 @@
   const CH_OF = { org: ["ch1", "ch2", "ch3"], define: ["ch4", "ch5", "ch6", "ch7", "ch8", "ch9"], measure: ["ch10", "ch11", "ch12", "ch13", "ch14", "ch15"], analyze: ["ch16", "ch17", "ch18"], improve: ["ch19", "ch20", "ch21"], control: ["ch22", "ch23", "ch24"] };
   // "Continue where you left off" — the last topic you were reading
   function continueLink() {
-    const last = G.state.last;
+    const last = Store.learn.last();
     if (!last || !last.h) return "";
     const [, id, sec] = last.h.split("/");
-    const ch = G.chapters[id], pg = G.pages[id];
+    const ch = G.meta[id], pg = G.pages[id];
     if (!ch && !pg) return "";
     let label = ch ? `Ch ${ch.num} ${ch.title}` : pg.title;
     if (ch && sec) {
       const s = ch.sections.find((x) => x.id === sec);
       if (s) label += `: ${s.title}`;
       else if (sec === "check") label += ": blind check";
-      else if (sec === "drill") label += ": drill questions";
+      else if (sec === "drill") label += ": Claude questions";
     }
     return `<div class="row continue" style="margin-top:1.1rem;align-items:center">${link(last.h, "Continue where you left off", true)}<span class="soft small">${label}</span></div>`;
   }
@@ -323,12 +332,12 @@
         const list = TRAPS.filter((t) => filt === "all" || t[0] === filt || PHASE_OF(t[0]) === filt);
         $("[data-ph]", root).innerHTML = PH_BTNS.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === ph}">${l}</button>`).join("");
         const chs = ph === "all" ? [] : CH_OF[ph];
-        $("[data-chs]", root).innerHTML = chs.map((c) => `<button type="button" data-f="${c}" aria-pressed="${c === filt}">Ch ${G.chapters[c].num}</button>`).join("");
+        $("[data-chs]", root).innerHTML = chs.map((c) => `<button type="button" data-f="${c}" aria-pressed="${c === filt}">Ch ${G.meta[c].num}</button>`).join("");
         $("[data-chs]", root).parentElement.style.display = chs.length ? "" : "none";
         $("[data-n]", root).textContent = `${list.length} pairs`;
         $("[data-cards]", root).innerHTML = list.map(([ch, title, a, b, trap, sec]) => `
           <article class="trapcard" style="border-left:5px solid var(${CC[ch]})">
-            <header><h3>${title}</h3><a class="small" href="#/${ch}/${sec}">Ch ${G.chapters[ch].num}: ${secTitle(ch, sec)}</a></header>
+            <header><h3>${title}</h3><a class="small" href="#/${ch}/${sec}">Ch ${G.meta[ch].num}: ${secTitle(ch, sec)}</a></header>
             <div class="vs"><div><b>${a[0]}</b><p>${a[1]}</p></div><div><b>${b[0]}</b><p>${b[1]}</p></div></div>
             <footer><b>Trap:</b> ${trap}</footer>
           </article>`).join("");
@@ -645,10 +654,10 @@
       <p class="lede">Page numbers match your handbook copy. You may annotate before the exam but not during it, so do the margin notes now.</p>
       ${PHASES.map((p) => `
         <h2 class="phase-h">${p.name} · Chapters ${p.chs}</h2>
-        ${G.table(["Ch", "Pages", "Tab label", "Write in the margin"], TABS.filter((t) => PHASE_OF(t[0]) === p.id).map(([ch, pg, l, n]) => [`<a href="#/${ch}" style="font:700 1.1rem var(--display);color:var(${CC[ch]})">${G.chapters[ch].num}</a>`, pg, l, n]))}`).join("")}
+        ${G.table(["Ch", "Pages", "Tab label", "Write in the margin"], TABS.filter((t) => PHASE_OF(t[0]) === p.id).map(([ch, pg, l, n]) => [`<a href="#/${ch}" style="font:700 1.1rem var(--display);color:var(${CC[ch]})">${G.meta[ch].num}</a>`, pg, l, n]))}`).join("")}
       <h2>Correct these in your copy</h2>
       <p class="soft">Verified against the handbook's own arithmetic, the 2022 BoK and the source standards. Where a figure only looks wrong because of the scan, check your printed page.</p>
-      ${G.table(["Ch", "Page", "Handbook / scan says", "Use instead"], ERRATA.map(([ch, pg, s, u]) => [`<a href="#/${ch}" style="font:700 1.1rem var(--display);color:var(${CC[ch]})">${G.chapters[ch].num}</a>`, pg, s, u]))}
+      ${G.table(["Ch", "Page", "Handbook / scan says", "Use instead"], ERRATA.map(([ch, pg, s, u]) => [`<a href="#/${ch}" style="font:700 1.1rem var(--display);color:var(${CC[ch]})">${G.meta[ch].num}</a>`, pg, s, u]))}
       <h2>Exam habits by phase</h2>
       <h3 class="phase-h">Six Sigma and the organization</h3>
       <ul>

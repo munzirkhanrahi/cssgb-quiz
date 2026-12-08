@@ -1,0 +1,14 @@
+# For deploying with the wrangler command line:  npx wrangler deploy
+# (The dashboard works too: paste worker.js into a new Worker, bind a D1 database as DB,
+#  add a secret named ACCESS_KEY.)
+name = "cssgb-sync"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cssgb-sync"
+database_id = "REPLACE-WITH-YOUR-D1-DATABASE-ID"
+
+# Secret (never commit it):   npx wrangler secret put ACCESS_KEY
+# Optional: [vars]  ALLOWED_ORIGINS = "https://munzirkhanrahi.github.io"

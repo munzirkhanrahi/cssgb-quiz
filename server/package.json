@@ -1,0 +1,8 @@
+{
+  "name": "cssgb-sync",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that stores the CSSGB Prep progress record",
+  "scripts": { "test": "node test/worker.test.mjs" },
+  "devDependencies": { "miniflare": "^4.0.0" }
+}

@@ -1,15 +1,27 @@
 {
   "name": "CSSGB Prep",
   "short_name": "CSSGB Prep",
-  "description": "Visual CSSGB study guide and 654 practice questions, with one progress record.",
+  "description": "Visual CSSGB study guide and 1,654 practice questions, with one progress record saved to your own server.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#EEF2EF",
-  "theme_color": "#2E7D4F",
+  "background_color": "#E3EAE8",
+  "theme_color": "#0D2F2B",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ]
 }
