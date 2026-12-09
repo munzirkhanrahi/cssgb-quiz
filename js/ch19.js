@@ -68,6 +68,8 @@ G.chapter({
         <div class="formula">Main effect = ȳ(factor at +) − ȳ(factor at −)</div><br>
         <div class="formula">Interaction A×B = ȳ(A×B column +) − ȳ(A×B column −)</div>
         <p>Build interaction columns by multiplying the factor signs: same signs give +, different signs give −. The larger the absolute effect, the more influence the factor has. Whether it is statistically significant (versus experimental error) is settled with ANOVA.</p>
+        ${G.w("tr-doeeff")}
+        ${G.w("tr-doeplot")}
         ${G.w("doe")}
         <ul>
           <li><b>Main effects plot:</b> a steep line means a large effect; a flat line means the factor does not matter in this range — set it for cost or speed (the handbook picks the faster feed).</li>
@@ -86,6 +88,7 @@ G.chapter({
           <div class="card"><h4>Fractional factorial</h4><p>A balanced subset of runs (2<sup>F−p</sup>). Much cheaper; used for quick screening when interactions are believed negligible. The price is <b>confounding</b>.</p></div>
         </div>
         <p>A design is <b>balanced</b> when each setting of each factor appears the same number of times with each setting of every other factor.</p>
+        ${G.w("tr-doeruns")}
         ${G.w("alias")}
         <p>The handbook's software example screens seven factors in eight runs (a 2<sup>7−4</sup> design). Its effects: quality assurance (G) +23, architecture (C) +20, requirements (A) +13, design (D) +5, and zero for B, E and F — with interactions assumed away. ANOVA then finds only <b>G and C</b> significant: a large-looking effect (A = 13) can still be noise.</p>
         ${G.flag(`<p>p. 356 gives the half-fraction steak average as 76.67. The four runs (88, 58, 67, 84) average <b>74.25</b>. The effects shown (23.5, −6.5, 2.5) are correct.</p>`)}
