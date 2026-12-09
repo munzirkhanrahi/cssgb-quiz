@@ -1,4 +1,4 @@
-/* Trainer families for Chapter 12: normal-curve areas and the binomial. See ex-ch15.js for the family format. */
+/* Trainer families for Chapter 12: normal-curve areas, the binomial and the Poisson. See ex-ch15.js for the family format. */
 (function () {
   "use strict";
   const T = G.tr, V = T.V, K = V.K, n = T.n, st = G.st;
@@ -157,6 +157,97 @@
             show: [...done], fmt: (v) => v.toFixed(4), yf: (v) => G.sig(v, 2), ylab: "probability", xlab: `number of ${c.noun} that are ${c.bad}, X`,
             label: `Bar chart of the binomial distribution with n = ${nn} and p = ${pp}`,
             over: (fr, bw) => (fin ? V.tx(fr.R - 4, fr.T + 10, `${ask} = ${P4(ans)}`, { a: "end", b: 1, c: K.main, s: 13 }) : ""),
+          });
+        },
+      };
+    },
+  });
+
+  /* ---------- Poisson: counts of defects on a unit or area ---------- */
+  const PC = [
+    { unit: "panel", pl: "panels", def: "paint defects", per: "per panel" },
+    { unit: "invoice", pl: "invoices", def: "errors", per: "per invoice" },
+    { unit: "circuit board", pl: "circuit boards", def: "solder bridges", per: "per board" },
+    { unit: "meter of cable", pl: "meters of cable", def: "insulation flaws", per: "per meter" },
+    { unit: "release", pl: "releases", def: "bugs", per: "per release" },
+  ];
+  const fct = (j) => (j < 2 ? 1 : j * fct(j - 1));
+  const e6 = (lam) => T.r(Math.exp(-lam), 6); // e^−λ, printed to six decimals and used as printed
+  const lit = (x) => { const t = T.n(x, 5); return t.includes(".") ? t.replace(/0+$/, "").replace(/\.$/, "") : t; }; // an exact decimal, no trailing zeros
+  const pexact = (lam, j) => Math.exp(-lam) * Math.pow(lam, j) / fct(j);
+  const PMAX = 13; // bars drawn: 0 … 13 at most, so the value labels still fit
+
+  T.add({
+    id: "pois", ch: 12, title: "Poisson probability", pg: "pp. 196–198",
+    skill: "Defects per unit: exactly k, fewer than k, at most k and at least k, with λ scaled to the amount you inspect.",
+    tab: "Tab the Poisson formula and its worked examples (pp. 196–198), and write “defects → Poisson; defectives → binomial; λ grows with the amount inspected” beside them.",
+    ex: { ci: 0, r: 5, m: 1, kind: "lt", k: 2 },
+    gen: (R) => {
+      for (let tries = 0; ; tries++) {
+        const kind = R.pick(["eq", "eq", "le", "lt", "ge"]), r = R.pick([0.5, 1, 1.5, 2, 2.5]), m = R.pick([1, 1, 2, 3, 4]), lam = r * m;
+        if (lam > 6 || lam < 0.5) continue;
+        const k = kind === "eq" ? R.int(0, 5) : kind === "le" ? R.int(1, 4) : kind === "lt" ? R.int(2, 4) : R.int(1, 3); // powers stay at λ⁵ or below: exact decimals of five places
+        const upTo = (L, q) => { let a = 0; for (let j = 0; j <= q; j++) a += pexact(L, j); return a; };
+        const val = (L) => kind === "eq" ? pexact(L, k) : kind === "le" ? upTo(L, k) : kind === "lt" ? upTo(L, k - 1) : 1 - upTo(L, k - 1);
+        const exact = val(lam), apart = m === 1 || Math.abs(val(r) - exact) >= 0.03; // forgetting to scale λ must give a visibly different answer
+        if ((exact >= 0.03 && exact <= 0.97 && apart) || tries > 200) return { ci: R.int(0, PC.length - 1), r, m, kind, k };
+      }
+    },
+    solve(p) {
+      const c = PC[p.ci], { r, m, kind, k } = p, lam = r * m, E = e6(lam), N = Math.min(PMAX, Math.max(7, Math.ceil(lam + 3 * Math.sqrt(lam))));
+      const pmf = Array.from({ length: N + 1 }, (_, j) => pexact(lam, j));
+      const lamj = (j) => T.r(Math.pow(lam, j), 5), t4 = (j) => T.r(E * lamj(j) / fct(j), 4); // the printed term, from the printed pieces
+      const term = (j) => j === 0 ? `P(X = 0) = e<sup>−${lit(lam)}</sup> = ${n(E, 6)} → ${n(t4(0), 4)}`
+        : j === 1 ? `P(X = 1) = e<sup>−${lit(lam)}</sup> × ${lit(lam)} = ${n(E, 6)} × ${lit(lam)} = ${n(t4(1), 4)}`
+          : `P(X = ${j}) = e<sup>−${lit(lam)}</sup> × ${lit(lam)}<sup>${j}</sup> ÷ ${j}! = ${n(E, 6)} × ${lit(lamj(j))} ÷ ${fct(j)} = ${n(t4(j), 4)}`;
+      const sum = (js) => T.r(js.reduce((a, j) => a + t4(j), 0), 4), list = (js) => js.map((j) => n(t4(j), 4)).join(" + ");
+      const upto = (q) => Array.from({ length: q + 1 }, (_, j) => j);
+      const model = [`Defects are counts: any number can turn up on a ${c.unit}, at random, around an average. That is a Poisson situation, and its one parameter λ is the average count in what you inspect${m > 1 ? `: ${m} ${c.pl} at ${lit(r)} ${c.per} each` : ""}.`, m > 1 ? `λ = ${lit(r)} × ${m} = ${lit(lam)}` : `λ = ${lit(lam)}`];
+      const e0 = [`Find e<sup>−λ</sup> on a calculator (it is also the probability of zero ${c.def}). Keep six decimals and use that number below.`, `e<sup>−${lit(lam)}</sup> = ${n(E, 6)}`];
+      let ans, ask, tgt, comp = [], steps, trapK;
+      if (kind === "eq") {
+        ans = t4(k); ask = `P(X = ${k}), exactly ${k} ${c.def}`; tgt = [k];
+        steps = [model, e0, [`Put it into the Poisson formula, P(x) = e<sup>−λ</sup> λ<sup>x</sup> ÷ x!, for x = ${k}.`, term(k)]];
+        const le = sum(upto(k));
+        trapK = `Exactly ${k} is a single bar. “At most ${k}” adds every bar from 0 to ${k} and would give ${n(le, 4)}.`;
+      } else if (kind === "le" || kind === "lt") {
+        const top = kind === "le" ? k : k - 1, js = upto(top);
+        ans = sum(js); ask = kind === "le" ? `P(X ≤ ${k}), at most ${k} ${c.def}` : `P(X < ${k}), fewer than ${k} ${c.def}`; tgt = js;
+        steps = [model, e0, ...js.map((j) => [`Probability of exactly ${j}.`, term(j)]),
+          [kind === "le" ? `“At most ${k}” means 0 through ${k}, so add those ${k + 1} probabilities.` : `“Fewer than ${k}” stops at ${k - 1}: ${k} itself is not included. Add 0 through ${k - 1}.`, `${kind === "le" ? `P(X ≤ ${k})` : `P(X < ${k})`} = ${list(js)} = ${n(ans, 4)}`]];
+        trapK = kind === "le" ? `“At most ${k}” includes zero. Leaving out P(X = 0) = ${n(t4(0), 4)} is the usual slip. “Fewer than ${k}” would stop one short, at ${n(sum(upto(k - 1)), 4)}.`
+          : `“Fewer than ${k}” excludes ${k}. Adding P(X = ${k}) as well answers “at most ${k}” and gives ${n(sum(upto(k)), 4)}.`;
+      } else {
+        const js = upto(k - 1), s = sum(js);
+        comp = js; ans = T.r(1 - s, 4); ask = `P(X ≥ ${k}), at least ${k} ${c.def}`; tgt = Array.from({ length: N - k + 1 }, (_, j) => j + k);
+        steps = [model, e0,
+          [`“At least ${k}” has no upper limit, so adding bars never ends. Use the complement: everything except “fewer than ${k}”.`, `P(X ≥ ${k}) = 1 − P(X ≤ ${k - 1})`],
+          ...js.map((j) => [`Probability of exactly ${j}.`, term(j)]),
+          [`Add the pieces you do not want, then take them away from 1.`, `P(X ≥ ${k}) = 1 − (${list(js)}) = 1 − ${n(s, 4)} = ${n(ans, 4)}`]];
+        trapK = `“At least ${k}” includes ${k}. Taking 1 − P(X ≤ ${k}) answers “more than ${k}” and gives ${n(T.r(1 - sum(upto(k)), 4), 4)}.`;
+      }
+      const wrongLam = m > 1 ? (() => { // the answer a student gets by forgetting to scale λ to the amount inspected
+        const E1 = e6(r), l1 = (j) => T.r(Math.pow(r, j), 5), u = (j) => T.r(E1 * l1(j) / fct(j), 4), ss = (js) => T.r(js.reduce((a, j) => a + u(j), 0), 4);
+        return kind === "eq" ? u(k) : kind === "le" ? ss(upto(k)) : kind === "lt" ? ss(upto(k - 1)) : T.r(1 - ss(upto(k - 1)), 4);
+      })() : null;
+      return {
+        p, chk: { lam, E, pmf, terms: Array.from({ length: Math.max(k, 6) + 1 }, (_, j) => t4(j)), wrongLam }, ans, dp: 4, tol: 0.001,
+        story: m > 1 ? `${c.def[0].toUpperCase() + c.def.slice(1)} occur at an average of ${lit(r)} ${c.per}, independently and at random. ${m} ${c.pl} are inspected together. Let X be the number of ${c.def} found in all ${m}.`
+          : `${c.def[0].toUpperCase() + c.def.slice(1)} occur at an average of ${lit(r)} ${c.per}, independently and at random. One ${c.unit} is inspected. Let X be the number of ${c.def} found.`,
+        ask, hint: "Give the probability to 4 decimals.",
+        steps, note: `mean = variance = λ = ${lit(lam)}`,
+        trap: `${trapK}${m > 1 ? ` The rate ${lit(r)} is ${c.per}; for ${m} ${c.pl} the average is λ = ${lit(lam)}. Using λ = ${lit(r)} answers the question for a single ${c.unit} and gives ${n(wrongLam, 4)}.` : ` Defect<b>s</b> counted on a unit → Poisson; defect<b>ive</b> units out of n → binomial.`}`,
+        draw(j) {
+          const done = new Set();
+          steps.slice(0, j).forEach((s) => { const mm = /P\(X = (\d+)\) = /.exec(s[1] || ""); if (mm) done.add(+mm[1]); });
+          const fin = j >= steps.length;
+          if (fin) tgt.forEach((t) => done.add(t));
+          const colors = pmf.map((_, i) => (comp.includes(i) && done.has(i) ? K.bad : undefined));
+          return V.bars({
+            labels: pmf.map((_, i) => String(i)), vals: pmf, hi: tgt.concat(comp.filter((i) => done.has(i))), colors,
+            show: [...done], fmt: (v) => v.toFixed(4), yf: (v) => G.sig(v, 2), ylab: "probability", xlab: `number of ${c.def}, X`,
+            label: `Bar chart of the Poisson distribution with λ = ${lit(lam)}`,
+            over: (fr) => (fin ? V.tx(fr.R - 4, fr.T + 10, `${ask.split(",")[0]} = ${n(ans, 4)}`, { a: "end", b: 1, c: K.main, s: 13 }) : ""),
           });
         },
       };

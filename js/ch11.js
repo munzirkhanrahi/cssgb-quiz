@@ -15,6 +15,7 @@ G.chapter({
           ["Complement", "P(not A) = 1 − P(A)", "Car starts on a rainy day 0.4 → doesn't start 0.6"]
         ])}
         ${G.w("probrules")}
+        ${G.w("tr-probrule")}
         <h3>The handbook's examples</h3>
         ${G.table(["Situation", "Working", "Answer"], [
           ["Two molding machines, each works with P = 0.8; will at least one run?", "0.8 + 0.8 − 0.8 × 0.8", "0.96 — redundancy"],
@@ -24,6 +25,8 @@ G.chapter({
           ["Urn: 3 white, 2 black; first two draws both black", "2/5 × 1/4", "0.10"]
         ])}
         ${G.w("drawprob")}
+        ${G.w("tr-draw")}
+        ${G.w("tr-condprob")}
         ${G.w("relsort")}
         ${G.trap(`<p><b>Mutually exclusive is not independent.</b> If A and B can't happen together, then knowing A happened tells you B didn't — that's the opposite of independence. Mutually exclusive events with nonzero probabilities are always dependent.</p><p>Without replacement, draws are dependent (the odds change each time); with replacement, they're independent.</p>`)}
         ${G.tab(`<p>Tab the rules box (p. 183). Exam stems signal the rule: “either… or” → addition; “both… and” → multiplication; “can't happen at the same time” → drop the overlap term; “without replacement” → shrink the numerator and denominator each draw.</p>`)}`
@@ -37,6 +40,7 @@ G.chapter({
         </div>
         <p>Useful identities: 0! = 1, nPn = n!, nCn = nC0 = 1. Every combination can be arranged r! ways, so nPr = nCr × r!.</p>
         ${G.w("counting")}
+        ${G.w("tr-counting")}
         ${G.flag(`<p>p. 187 says the task-force formula counts “combinations of three objects from a collection of <b>seven</b> objects”. The example has <b>ten</b> volunteers, and the answer 120 = 10C3 (7C3 would be 35).</p>`)}
         ${G.trap(`<p>Both worked examples happen to equal 120 — 5P5 and 10C3. Don't anchor on the number; decide first whether order matters (seats, rankings, sequences → permutation; committees, samples, hands of cards → combination).</p>`)}`
     },
@@ -57,6 +61,7 @@ G.chapter({
         ])}
         <p>Example (p. 190): a chemical filling process has σ = 0.012 mg. For n = 16 the standard error is 0.012 ÷ √16 = 0.003 mg, and with a process average of 10 mg the 95% interval is 10 ± 1.96 × 0.003 = 9.9941 to 10.0059 mg.</p>
         ${G.w("cimean")}
+        ${G.w("tr-se")}
         ${G.flag(`<p>p. 190 calls σ/√n = 0.003 the “sample standard deviation”. It's the <b>standard error of the mean</b> — the spread of averages, not of individual fillings (which stays 0.012).</p>`)}
         ${G.trap(`<p>To halve the standard error you need <b>four times</b> the sample size, because of the square root. And the CLT is about the distribution of <i>averages</i> — it doesn't make individual data normal, so capability studies still need a normality check on individuals.</p>`)}`
     },

@@ -63,6 +63,7 @@ G.chapter({
         <p>Example (p. 214): 15 critical dimensions sum to 81.121, so the mean is 5.408; sorted, the eighth value is the median, 5.392. Shape can also be described by symmetry, skewness and kurtosis.</p>
         <p>A <b>frequency distribution</b> counts values per class; adding a running total gives a <b>cumulative frequency distribution</b> (Figure 13.3), often plotted as an ogive.</p>
         ${G.w("desc")}
+        ${G.w("tr-desc")}
         ${G.trap(`<p>s divides by n − 1; σ divides by N. Calculators label them differently (σₙ₋₁ and σₙ, or s and σ) — know which key you're pressing. In a right-skewed distribution the mean is pulled toward the tail, above the median.</p>`)}
         ${G.tab(`<p>Tab the summary of descriptive measures (p. 216) and write your calculator's s and σ keys on it.</p>`)}`
     },
@@ -83,6 +84,7 @@ G.chapter({
         <h3>Box plot</h3>
         <p>John Tukey's box shows Q1 to Q3 with a line at the median. Whiskers reach the most extreme values within Q1 − 1.5·IQR and Q3 + 1.5·IQR; anything beyond is an outlier (*). A median off-center in the box or unequal whiskers suggests skew. Side-by-side box plots compare groups (Figure 13.8: period 2 has the widest spread).</p>
         ${G.flag(`<p>For the 9 bond-strength values, p. 220 defines Q1 as the median of the values at or below Q2 — that rule gives Q1 = 8.25 and Q3 = 9.63. The printed Q1 = 8.20 and Q3 = 9.79 come from the (n + 1)p interpolation that Minitab uses. Both are legitimate quartile methods; on the exam, follow the method the question describes.</p>`)}
+        ${G.w("tr-quart")}
         <h3>Run chart</h3>
         <p>Individual values in time order with a horizontal line at the median — no control limits. Four run tests:</p>
         ${G.table(["Too few…", "Pattern", "Too many…", "Pattern"], [

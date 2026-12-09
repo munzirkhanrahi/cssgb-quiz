@@ -24,6 +24,7 @@ G.chapter({
         <div class="formula">DPMO = DPO × 1,000,000</div>
         <p>To count opportunities, find the number of ways each defect can occur on one item. In the handbook's pencil example: blurred printing can happen one way, dimensions are checked in three places, and rolled ends can occur at the top or bottom — six opportunities per pencil, 240,000 in a batch of 40,000.</p>
         ${G.w("dpmo")}
+        ${G.w("tr-dpmo")}
         ${G.flag(`<p>p. 140 says “an average 165 defects/unit”, but the arithmetic (165 ÷ 240,000) treats <b>165 as the total defects in the 40,000-pencil batch</b>, which gives DPU = 0.004125 and DPMO = 687.5. The DPO line on p. 141 is also garbled in the scan; use DPO = total defects ÷ total opportunities.</p>`)}
         ${G.trap(`<p>DPMO uses <b>opportunities</b>; DPU does not. The distractor “18,500” in a DPMO question is usually DPU × 10⁶ — the opportunities were forgotten. Some industries must say <i>nonconformity</i> or <i>deficiency</i> instead of “defect”.</p>`)}`
     },
@@ -33,6 +34,7 @@ G.chapter({
         <div class="formula">RTY = Y₁ × Y₂ × … × Yₙ</div>&nbsp;&nbsp;<div class="formula">Throughput yield = e<sup>−DPU</sup></div>
         <p>RTY is the probability that a unit passes through a whole series of processes without a defect the first time. Final yield after rework can look excellent while RTY exposes the “hidden factory” of rework.</p>
         ${G.w("rty")}
+        ${G.w("tr-rty")}
         ${G.trap(`<p>RTY is <b>never an average</b> and never the lowest step yield. It is the product, so it is always at or below the worst single step.</p>`)}`
     },
     {
@@ -42,6 +44,7 @@ G.chapter({
         <p>Cut σ to 0.002 and the limits sit at ±6σ — a six sigma process. Shift the mean 1.5σ and the nearer limit is 4.5σ away: yield 0.9999966, defects 3.4 ppm. The handbook calls this “a rather theoretical number”: the mean will not shift exactly 1.5σ, and no process is normal to the sixth decimal place.</p>
         ${G.w("sigma")}
         ${G.w("sigmatable")}
+        ${G.w("tr-sigma")}
         ${G.flag(`<p>The scanned text on p. 141 has dropped digits and signs. Read the six sigma yield as <b>0.9999966</b> (not 0.999966) and the defect level as 1 − 0.9999966 = 0.0000034. The “area to the right of 1.5σ” should read <b>−1.5σ</b>, matching the later “−4.5σ”.</p>`)}
         ${G.trap(`<p>Why 3.4 ppm and not about 0.002 ppm? Because 3.4 ppm <b>assumes the 1.5σ shift</b>. A perfectly centred ±6σ process would produce about 0.002 ppm. Short-term sigma level = long-term Z + 1.5.</p>`)}
         ${G.tab(`<p>Tab your handbook's standard normal (Z) table appendix next to p. 141 — every sigma-level item needs it. Your TI-30Xa has no normal function.</p>`)}`
@@ -71,6 +74,7 @@ G.chapter({
           ["External failure", "Work done wrong and caught by the customer", "Returned goods, external scrap, warranty, complaints, recalls"]
         ])}
         ${G.w("coq")}
+        ${G.w("tr-coq")}
         <p><b>Key point:</b> focusing on prevention lowers the total cost of quality. Companies that start measuring usually find the money concentrated in the two failure categories.</p>
         ${G.flag(`<p>Some texts reserve “COPQ” for the two failure categories and call all four “COQ”. The handbook and the ASQ glossary both list all four under COPQ, so use the four-category version on the exam. There is no single exact way to calculate it — every company has its own method.</p>`, "Calibration note")}
         ${G.tab(`<p>p. 142: write one example in the margin beside each category, including the trap: “re-inspection after rework = internal failure”.</p>`)}`

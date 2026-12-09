@@ -41,6 +41,7 @@ G.chapter({
           ["λ = 5 defects per unit; fewer than 2 defects", "P(0) + P(1) = 0.0067 + 0.0337 = 0.040"],
           ["Historical 10% defective, lot of 50; exactly 5 defectives", "λ = np = 5; P(5) = 0.175"]
         ])}
+        ${G.w("tr-pois")}
         ${G.flag(`<p>p. 197 prints P(0) ≈ 0.006; it's 0.0067 (the total, 0.040, is right). The lot-of-50 example applies Poisson to <i>defectives</i> — a Poisson approximation to the binomial, reasonable when n is large and p small. The exact binomial answer is 0.185, not 0.175.</p>`)}
         ${G.trap(`<p>Defect<b>ive</b> units → binomial. Defect<b>s</b> → Poisson. Read the noun.</p>`)}`
     },

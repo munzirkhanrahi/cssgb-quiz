@@ -66,6 +66,7 @@ G.chapter({
       html: `
         <p>A true <b>Pareto chart</b> is not just a sorted bar chart. It has bars in descending order of the chosen measure, the “trivial many” pooled into <b>Other</b> (plotted last), a secondary axis in percent, and a <b>cumulative-percentage line</b>. It separates the vital few from the trivial many using Vilfredo Pareto's 80:20 principle; Joseph Juran is credited with applying it to quality.</p>
         ${G.w("pareto10")}
+        ${G.w("tr-pareto")}
         <ul>
           <li><b>Choose the measure that matches the goal.</b> Count, cost of repair or rework, or a criticality weight × count. In Figure 10.7, weighting critical = 100, major = 25, minor = 10 moves broken LEDs (700) and nonfunctional devices (500) above stains and scratches.</li>
           <li><b>Not too detailed.</b> Figure 10.8 lists defects by exact location (“stains on the cover”, “stains on the display”…) and the chart comes out flat — a vital many and trivial few. Move one level up (stains, scratches, dents), Pareto that, then drill into the top bars.</li>

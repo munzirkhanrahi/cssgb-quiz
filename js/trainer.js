@@ -22,6 +22,11 @@
     return 0.5 * (1 - (2 / Math.sqrt(Math.PI)) * sum);
   };
 
+  // Round half away from zero on the decimal value (so 1.005 → 1.01 the way a person rounds), then every printed number comes from a rounded value.
+  T.r = (x, d = 0) => { const m = Math.pow(10, d), v = Math.abs(x) * m; return (Math.sign(x) * Math.round(v + 1e-12 * Math.max(1, v))) / m || 0; }; // the nudge is thousands of float-noise units, yet far below half a unit even for 10-digit values
+  // The z whose upper-tail area is `tail` (inverse of T.sf), by bisection
+  T.zinv = (tail) => { let lo = -12, hi = 12; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (T.sf(m) > tail) lo = m; else hi = m; } return (lo + hi) / 2; };
+
   /* ---------- random helpers (seeded, so a problem can be rebuilt from its seed) ---------- */
   T.R = (seed) => {
     const u = G.rng(seed);
@@ -43,6 +48,8 @@
      ===================================================================== */
   const K = { main: "var(--acc)", bad: "var(--ooc)", lim: "var(--limit)", ok: "var(--belt)", ink: "var(--ink)", soft: "var(--ink-soft)" };
   const p1 = (v) => (Math.round(v * 10) / 10).toString();
+  // Dot stacking by pixel distance: scanning left to right, each dot goes to the lowest row where it touches no dot already placed there (d = the least centre-to-centre gap).
+  const rowsOf = (xs, d) => { const rows = [], placed = []; xs.map((_, i) => i).sort((i, j) => xs[i] - xs[j] || i - j).forEach((i) => { let k = 0; while (placed.some((q) => q.k === k && Math.abs(q.x - xs[i]) < d)) k++; placed.push({ x: xs[i], k }); rows[i] = k; }); return rows; };
   // o: { a: anchor, s: size, b: bold, c: colour, t: soft ink, h: white halo so a label stays readable where it crosses a line }
   const tx = (x, y, s, o = {}) => {
     const st = (o.c ? `fill:${o.c};` : "") + (o.h ? "paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;" : "");
@@ -77,17 +84,20 @@
       const a = m.a || (x - half < 4 ? "start" : x + half > f.W - 4 ? "end" : "middle");
       s += ln(x, y0 + 4, x, f.B, m.c || K.ink, m.w || 1.7, m.dash ? "5 4" : "") + tx(x, y0, m.label, { b: 1, c: m.c || K.ink, s: 12, a });
     });
-    (o.labels || []).forEach((l) => { s += tx(f.x(l.x), f.y(l.y), l.t, { c: l.c || K.ink, s: l.s || 12, b: l.b }); });
-    if (o.over) s += o.over(f);
+    (o.labels || []).forEach((l) => { s += tx(f.x(l.x), f.y(l.y), l.t, { c: l.c || K.ink, s: l.s || 12, b: l.b, h: l.h, a: l.a }); });
+    if (o.over) s += o.over(Object.assign(f, { xmax: o.x1 }));
     return s + f.close;
   };
+  // A small key in the empty top-left corner of a density picture (so no curve name can collide with a limit or a tail). items: [{ t, c, dash }]; fr is the frame handed to over().
+  V.key = (fr, items) => items.map((it, i) => { const y = fr.T + 12 + i * 18; return ln(fr.L + 4, y, fr.L + 30, y, it.c, 2.6, it.dash ? "6 4" : "") + tx(fr.L + 36, y + 4, it.t, { a: "start", s: 12, b: 1, c: it.c }); }).join("");
   V.bell = (o) => V.dens(Object.assign({ pdf: (x) => G.st.npdf((x - o.mu) / o.sd) / o.sd, x0: o.mu - (o.span || 4) * o.sd, x1: o.mu + (o.span || 4) * o.sd }, o));
 
   // A horizontal measuring bracket between two data values, drawn at pixel height y. f is the frame of the picture it sits on.
   V.hspan = (f, a, b, y, text, c = K.ink, w = 1.9, o = {}) => {
     const x1 = f.x(a), x2 = f.x(b), lo = Math.min(x1, x2), hi = Math.max(x1, x2);
+    if (o.side) return ln(lo, y, hi, y, c, w) + ln(lo, y - 5, lo, y + 5, c, w) + ln(hi, y - 5, hi, y + 5, c, w) + (text ? tx(hi + 9, y + 4, text, { c, b: 1, s: o.s || 12, a: "start" }) : ""); // short span: end ticks, label to the right
     return ln(lo, y, hi, y, c, w) + `<path d="M${p1(lo)},${y} l7,-4 v8 z M${p1(hi)},${y} l-7,4 v-8 z" fill="${c}"/>`
-      + (text ? tx((lo + hi) / 2, y + (o.below ? 16 : -6), text, { c, b: 1, s: o.s || 12 }) : "");
+      + (text ? tx(o.anchor === "start" ? lo + 2 : (lo + hi) / 2, y + (o.below ? 16 : -6), text, { c, b: 1, s: o.s || 12, a: o.anchor === "start" ? "start" : undefined }) : "");
   };
 
   // Control chart whose centre line and limits appear only when given (so they can be revealed step by step).
@@ -104,7 +114,7 @@
     return s + f.close;
   };
 
-  // Bars (counts, probabilities, Pareto). o: { labels, vals, hi:[i], show, yf, ylab, xlab, y1, line:[0..100] cumulative %, over(f) }
+  // Bars (counts, probabilities, Pareto). o: { labels, vals, hi:[i], show, yf, ylab, xlab, y1, line:[0..100] cumulative %, lineColor, over(f, bw) }
   V.bars = (o) => {
     const n = o.vals.length, ymax = o.y1 || Math.max(...o.vals) * 1.18 || 1;
     const f = G.frame({ W: 460, H: o.H || 232, L: o.line ? 44 : 46, R: o.line ? 40 : 12, T: 26, B: 40, x0: 0, x1: n, y0: 0, y1: ymax, xticks: [], yf: o.yf, ylab: o.ylab, xlab: o.xlab, label: o.label || "Bar chart", wide: false });
@@ -118,8 +128,9 @@
     });
     if (o.line) {
       const Y = (v) => f.B - (v / 100) * (f.B - f.T);
-      s += `<polyline points="${o.line.map((v, i) => `${p1(f.L + (i + 0.5) * bw)},${p1(Y(v))}`).join(" ")}" fill="none" stroke="${K.bad}" stroke-width="2"/>`;
-      s += o.line.map((v, i) => `<circle cx="${p1(f.L + (i + 0.5) * bw)}" cy="${p1(Y(v))}" r="3.5" fill="${K.bad}" stroke="#fff" stroke-width="1.2"/>`).join("");
+      const lc = o.lineColor || K.bad;
+      s += `<polyline points="${o.line.map((v, i) => `${p1(f.L + (i + 0.5) * bw)},${p1(Y(v))}`).join(" ")}" fill="none" stroke="${lc}" stroke-width="2"/>`;
+      s += o.line.map((v, i) => `<circle cx="${p1(f.L + (i + 0.5) * bw)}" cy="${p1(Y(v))}" r="3.5" fill="${lc}" stroke="#fff" stroke-width="1.2"/>`).join("");
       [0, 50, 100].forEach((v) => { s += tx(f.R + 6, Y(v) + 4, v + "%", { a: "start", s: 11, t: 1 }); });
     }
     if (o.over) s += o.over(f, bw);
@@ -128,13 +139,14 @@
 
   // Dot plot of a short list of values on a number line. o: { vals, x0, x1, mean, median, devs, marks:[{x,label,c}], xticks, xf, r, over(f) }
   V.dots = (o) => {
-    const f = G.frame({ W: 460, H: o.H || 190, L: 18, R: 18, T: 30, B: 40, x0: o.x0, x1: o.x1, y0: 0, y1: 1, yticks: [], xticks: o.xticks, xf: o.xf, xlab: o.xlab, label: o.label || "Dot plot of the data", wide: false });
-    const r = o.r || 6.5, bin = (o.x1 - o.x0) / 70, seen = {};
+    const mr = o.meanRow ? 18 : 0; // room under the axis for the mean's marker and label when an axis title is shown too
+    const f = G.frame({ W: 460, H: (o.H || 190) + mr, L: 18, R: 18, T: 30, B: 40 + mr, x0: o.x0, x1: o.x1, y0: 0, y1: 1, yticks: [], xticks: o.xticks, xf: o.xf, xlab: o.xlab, label: o.label || "Dot plot of the data", wide: false });
+    const r = o.r || 6.5, rw = rowsOf(o.vals.map((v) => f.x(v)), 2 * r + 1);
     let s = f.open + f.axes;
-    const pos = o.vals.map((v) => { const k = Math.round(v / bin); seen[k] = (seen[k] || 0) + 1; return [v, f.B - r - 3 - (seen[k] - 1) * (2 * r + 1)]; });
-    if (o.devs && o.mean !== undefined) pos.forEach(([v, y]) => { if (Math.abs(v - o.mean) > bin) s += ln(f.x(v), y, f.x(o.mean), y, K.lim, 1.6, "3 3"); });
+    const pos = o.vals.map((v, i) => [v, f.B - r - 3 - rw[i] * (2 * r + 1)]);
+    if (o.devs && o.mean !== undefined) pos.forEach(([v, y]) => { if (Math.abs(f.x(v) - f.x(o.mean)) > 1) s += ln(f.x(v), y, f.x(o.mean), y, K.lim, 1.6, "3 3"); });
     pos.forEach(([v, y], i) => { s += `<circle cx="${p1(f.x(v))}" cy="${p1(y)}" r="${r}" fill="${(o.colors && o.colors[i]) || K.main}" stroke="#fff" stroke-width="1.3"/>`; });
-    if (o.mean !== undefined && !o.noMean) s += `<path d="M${p1(f.x(o.mean))},${f.B + 1} l-6,10 h12 z" fill="${K.ink}"/>` + tx(f.x(o.mean), f.B + 31, o.meanLabel || "mean", { s: 11.5, b: 1 });
+    if (o.mean !== undefined && !o.noMean) s += `<path d="M${p1(f.x(o.mean))},${f.B + 1} l-5,7 h10 z" fill="${K.ink}"/>` + tx(f.x(o.mean), f.B + 31, o.meanLabel || "mean", { s: 11.5, b: 1 });
     if (o.median !== undefined) s += ln(f.x(o.median), f.T, f.x(o.median), f.B, K.bad, 1.8, "5 4") + tx(f.x(o.median), f.T - 6, o.medianLabel || "median", { c: K.bad, b: 1, s: 12 });
     (o.marks || []).forEach((m) => { s += ln(f.x(m.x), f.T, f.x(m.x), f.B, m.c || K.lim, 1.8, m.dash === false ? "" : "5 4") + tx(f.x(m.x), f.T - 6, m.label, { c: m.c || K.lim, b: 1, s: 12 }); });
     if (o.over) s += o.over(f);
@@ -156,20 +168,22 @@
     return s + f.close;
   };
 
-  // One horizontal bar split into parts. o: { parts:[{label, v, c}], fmt, total, hi }
+  // One horizontal bar split into parts, drawn to scale. o: { parts:[{label, v, c, sub (a second line under the label)}], fmt, inner (false: no figure inside the bar), total, hi (indices kept at full strength), title }
   V.stack = (o) => {
-    const W = 460, L = 14, R = W - 14, tot = o.total || o.parts.reduce((a, p) => a + p.v, 0), pal = [K.main, K.lim, K.bad, K.ok, K.soft, "var(--cx)"];
-    let x = L, s = "", i = 0;
+    const W = 460, L = 14, R = W - 14, tot = o.total || o.parts.reduce((a, p) => a + p.v, 0), pal = [K.main, K.lim, K.bad, K.ok, K.soft, "var(--cx)"], two = o.parts.some((p) => p.sub);
+    let x = L, s = "";
     o.parts.forEach((p, k) => {
       const w = Math.max(0, (p.v / tot) * (R - L)), c = p.c || pal[k % pal.length], dim = o.hi && !o.hi.includes(k);
       s += `<rect x="${p1(x)}" y="34" width="${p1(Math.max(0, w - 2))}" height="46" rx="3" fill="${c}"${dim ? ' opacity=".35"' : ""}/>`;
-      const lab = o.fmt ? o.fmt(p.v) : G.sig(p.v, 3);
-      if (w > 46) s += tx(x + w / 2 - 1, 62, lab, { c: "#fff", b: 1, s: 12.5 });
-      s += tx(x + w / 2 - 1, 100 + (i++ % 2) * 15, p.label, { s: 11.5, t: 1 });
+      if (w > 46 && o.inner !== false) s += tx(x + w / 2 - 1, 62, o.fmt ? o.fmt(p.v) : G.sig(p.v, 3), { c: "#fff", b: 1, s: 12.5 });
+      // names under the bar, alternating between two rows so neighbours never collide; a label near an edge slides back inside
+      const cx = x + w / 2 - 1, y = 100 + (k % 2) * (two ? 37 : 15), half = Math.max(p.label.length, (p.sub || "").length) * 3.1;
+      const a = cx - half < 4 ? "start" : cx + half > W - 4 ? "end" : "middle", lx = a === "start" ? 4 : a === "end" ? W - 4 : cx;
+      s += tx(lx, y, p.label, { s: 11.5, t: 1, a }) + (p.sub ? tx(lx, y + 14, p.sub, { s: 12, b: 1, a }) : "");
       x += w;
     });
     if (o.title) s += tx(L, 18, o.title, { a: "start", b: 1, s: 12.5 });
-    return svg(W, o.H || 140, o.label || "Parts of a whole", s + (o.over ? o.over({ L, R, x: (v) => L + (v / tot) * (R - L) }) : ""));
+    return svg(W, o.H || (two ? 168 : 140), o.label || "Parts of a whole", s + (o.over ? o.over({ L, R, x: (v) => L + (v / tot) * (R - L) }) : ""));
   };
 
   // A row of boxes joined by arrows (a process, a yield funnel). o: { boxes:[{top, mid, bot, c}], hi }
@@ -192,25 +206,47 @@
     const cols = o.cols || 10, rows = Math.ceil(o.n / cols), W = 460, cell = Math.min(36, (W - 20) / cols), mk = new Set(o.mark || []);
     let s = "";
     for (let i = 0; i < o.n; i++) {
-      const x = 10 + (i % cols) * cell, y = 8 + Math.floor(i / cols) * cell, on = mk.has(i);
-      s += `<rect x="${p1(x + 1.5)}" y="${p1(y + 1.5)}" width="${p1(cell - 3)}" height="${p1(cell - 3)}" rx="3" fill="${on ? (o.c || K.bad) : "var(--rule-soft)"}"${on ? "" : ' stroke="var(--rule)"'}/>`;
+      const x = 10 + (i % cols) * cell, y = 8 + Math.floor(i / cols) * cell, fl = o.fills && o.fills[i], on = mk.has(i) || !!fl;
+      s += `<rect x="${p1(x + 1.5)}" y="${p1(y + 1.5)}" width="${p1(cell - 3)}" height="${p1(cell - 3)}" rx="3" fill="${fl || (on ? (o.c || K.bad) : "var(--rule-soft)")}"${on ? "" : ' stroke="var(--rule)"'}/>`;
       if (o.text && o.text[i]) s += tx(x + cell / 2, y + cell / 2 + 4, o.text[i], { s: Math.min(13, cell * 0.4), b: 1, c: on ? "#fff" : K.soft });
     }
     return svg(W, rows * cell + 16 + (o.note ? 22 : 0), o.label || "Grid of items", s + (o.note ? tx(W / 2, rows * cell + 28, o.note, { t: 1, s: 12 }) : ""));
   };
 
-  // Two overlapping events. o: { pa, pb, pab, hl: "a"|"b"|"ab"|"or"|"not", fmt }
+  // Two events as circles in a box (the box is everything that can happen).
+  // o: { pa, pb, pab, hl: "a"|"b"|"ab"|"or"|"not"|"", apart (mutually exclusive: the circles do not touch), na, nb (names), fmt }
   V.venn = (o) => {
-    const f = o.fmt || ((v) => G.sig(v, 3)), hl = o.hl || "";
-    const sh = (k) => (hl === k || (hl === "or" && ["a", "b", "ab"].includes(k)) ? 0.5 : 0.12);
-    const s = `<defs><clipPath id="trn-ca"><circle cx="190" cy="100" r="68"/></clipPath></defs>
-      <rect x="40" y="22" width="380" height="156" rx="8" fill="${hl === "not" ? K.main : "none"}" opacity="${hl === "not" ? 0.15 : 1}" stroke="var(--rule-strong)" stroke-width="1.4"/>
-      <circle cx="190" cy="100" r="68" fill="${K.main}" opacity="${hl === "a" || hl === "or" ? 0.35 : 0.1}" stroke="${K.main}" stroke-width="2"/>
-      <circle cx="270" cy="100" r="68" fill="${K.lim}" opacity="${hl === "b" || hl === "or" ? 0.35 : 0.1}" stroke="${K.lim}" stroke-width="2"/>
-      <circle cx="270" cy="100" r="68" clip-path="url(#trn-ca)" fill="${K.bad}" opacity="${hl === "ab" ? 0.6 : sh("ab") > 0.4 ? 0.45 : 0.18}"/>
-      ${tx(150, 104, o.pa - o.pab >= 0 ? f(o.pa - o.pab) : "", { b: 1, s: 14 })}${tx(230, 104, f(o.pab), { b: 1, s: 14 })}${tx(312, 104, f(o.pb - o.pab), { b: 1, s: 14 })}
-      ${tx(150, 34, "A", { b: 1, c: K.main })}${tx(310, 34, "B", { b: 1, c: K.lim })}${tx(404, 40, f(1 - (o.pa + o.pb - o.pab)), { s: 12, t: 1, a: "end" })}`;
+    const f = o.fmt || ((v) => G.sig(v, 3)), hl = [].concat(o.hl || []), ax = o.apart ? 140 : 190, bx = o.apart ? 320 : 270, na = o.na || "A", nb = o.nb || "B";
+    const has = (k) => hl.includes(k) || (hl.includes("or") && ["a", "b", "ab"].includes(k)); // "or" lights both circles and the overlap
+    const s = `<defs><clipPath id="trn-ca"><circle cx="${ax}" cy="104" r="68"/></clipPath></defs>
+      <rect x="30" y="26" width="400" height="156" rx="8" fill="${hl.includes("not") ? K.main : "none"}" opacity="${hl.includes("not") ? 0.15 : 1}" stroke="var(--rule-strong)" stroke-width="1.4"/>
+      <circle cx="${ax}" cy="104" r="68" fill="${K.main}" opacity="${has("a") ? 0.35 : 0.1}" stroke="${K.main}" stroke-width="2"/>
+      <circle cx="${bx}" cy="104" r="68" fill="${K.lim}" opacity="${has("b") ? 0.35 : 0.1}" stroke="${K.lim}" stroke-width="2"/>
+      ${o.apart ? "" : `<circle cx="${bx}" cy="104" r="68" clip-path="url(#trn-ca)" fill="${K.bad}" opacity="${hl.includes("ab") ? 0.6 : has("ab") ? 0.45 : 0.18}"/>`}
+      ${tx(o.apart ? ax : 150, 108, o.pa - o.pab >= 0 ? f(o.pa - o.pab) : "", { b: 1, s: 14 })}${o.apart ? "" : tx(230, 108, f(o.pab), { b: 1, s: 14 })}${tx(o.apart ? bx : 312, 108, f(o.pb - o.pab), { b: 1, s: 14 })}
+      ${tx(ax - (o.apart ? 0 : 36), 19, na, { b: 1, c: K.main, s: 13 })}${tx(bx + (o.apart ? 0 : 36), 19, nb, { b: 1, c: K.lim, s: 13 })}${tx(420, 41, "neither", { s: 10.5, t: 1, a: "end" })}${tx(420, 57, f(1 - (o.pa + o.pb - o.pab)), { s: 12.5, b: 1, t: 1, a: "end" })}`;
     return svg(460, 190, o.label || "Venn diagram of two events", s);
+  };
+
+  // Cards for units, each holding a square for every opportunity; marked squares are defects.
+  // o: { u, o (opportunities per unit), mark: [cell numbers, unit × o + opportunity], ring (outline the units that have a defect), note }
+  V.units = (o) => {
+    const W = 460, per = o.u <= 20 ? 5 : 10, rows = Math.ceil(o.u / per), gap = 6, cw = (W - 20 - gap * (per - 1)) / per;
+    const cols = o.o <= 3 ? o.o : Math.ceil(o.o / 2), rws = Math.ceil(o.o / cols), sq = Math.min(15, (cw - 10) / cols - 2), chh = rws * (sq + 2) + 8, mk = new Set(o.mark || []);
+    let s = "";
+    for (let i = 0; i < o.u; i++) {
+      const x = 10 + (i % per) * (cw + gap), y = 8 + Math.floor(i / per) * (chh + gap);
+      let has = false, sqs = "";
+      for (let j = 0; j < o.o; j++) {
+        const on = mk.has(i * o.o + j);
+        has = has || on;
+        sqs += `<rect x="${p1(x + 5 + (j % cols) * (sq + 2))}" y="${p1(y + 5 + Math.floor(j / cols) * (sq + 2))}" width="${p1(sq)}" height="${p1(sq)}" rx="2" fill="${on ? K.bad : "var(--rule)"}"/>`;
+      }
+      const ring = o.ring && has;
+      s += `<rect x="${p1(x)}" y="${p1(y)}" width="${p1(cw)}" height="${p1(chh)}" rx="4" fill="#fff" stroke="${ring ? K.lim : "var(--rule-strong)"}" stroke-width="${ring ? 2.6 : 1.2}"/>${sqs}`;
+    }
+    const H = 8 + rows * (chh + gap) + (o.note ? 20 : 2);
+    return svg(W, H, o.label || "Units, each with a square for every opportunity to go wrong", s + (o.note ? tx(W / 2, H - 5, o.note, { s: 12, t: 1 }) : ""));
   };
 
   // A two-stage probability tree. o: { stage1:[{l, p}], stage2:[[{l, p}], ...], hl:[i, j] (the path to highlight), fmt }
@@ -233,6 +269,33 @@
   };
 
   // A confidence interval (or any range) against a reference value. o: { lo, hi, est, ref, x0, x1, refLabel, estLabel, xf }
+  // Box plot over a strip of the data. o: { vals, x0, x1, xticks, xf, xlab, colors[i], med, q1, q3 (each drawn once given), whisk:{lo,hi}, fence:{lo,hi}, iqr:true, out:[values], H, label }
+  V.box = (o) => {
+    const f = G.frame({ W: 460, H: o.H || 232, L: 18, R: 18, T: 30, B: 40, x0: o.x0, x1: o.x1, y0: 0, y1: 1, yticks: [], xticks: o.xticks, xf: o.xf, xlab: o.xlab, label: o.label || "Box plot of the data", wide: false });
+    const r = 6, rw = rowsOf(o.vals.map((v) => f.x(v)), 2 * r + 1), top = f.T + 40, hb = 34, mid = top + hb / 2, ox = new Set(o.out || []), fm = o.xf || ((v) => String(v));
+    let s = f.open + f.axes;
+    (o.fence ? [["lower fence", o.fence.lo], ["upper fence", o.fence.hi]] : []).forEach(([t, v], i) => {
+      const a = v < o.x0 + (o.x1 - o.x0) * 0.2 ? "start" : v > o.x1 - (o.x1 - o.x0) * 0.2 ? "end" : "middle";
+      s += ln(f.x(v), f.T + 10, f.x(v), f.B, K.lim, 1.8, "5 4") + tx(f.x(v), f.T + 3, `${t} ${fm(v)}`, { c: K.lim, b: 1, s: 11.5, a: i ? (a === "start" ? "start" : "end") : (a === "end" ? "end" : "start") });
+    });
+    if (o.whisk && o.q1 !== undefined && o.q3 !== undefined) {
+      s += ln(f.x(o.whisk.lo), mid, f.x(o.q1), mid, K.main, 2.2) + ln(f.x(o.q3), mid, f.x(o.whisk.hi), mid, K.main, 2.2)
+        + ln(f.x(o.whisk.lo), mid - 8, f.x(o.whisk.lo), mid + 8, K.main, 2.2) + ln(f.x(o.whisk.hi), mid - 8, f.x(o.whisk.hi), mid + 8, K.main, 2.2);
+    }
+    if (o.q1 !== undefined && o.q3 !== undefined) s += `<rect x="${p1(f.x(o.q1))}" y="${top}" width="${p1(f.x(o.q3) - f.x(o.q1))}" height="${hb}" rx="3" fill="${K.main}" opacity=".22" stroke="${K.main}" stroke-width="2.2"/>`;
+    else if (o.q1 !== undefined) s += ln(f.x(o.q1), top - 2, f.x(o.q1), top + hb + 2, K.main, 2.4);
+    else if (o.q3 !== undefined) s += ln(f.x(o.q3), top - 2, f.x(o.q3), top + hb + 2, K.main, 2.4);
+    if (o.med !== undefined) s += ln(f.x(o.med), top - 3, f.x(o.med), top + hb + 3, K.ink, 3.2);
+    (o.out || []).forEach((v) => { if (o.fence) s += tx(f.x(v), mid + 6, "✱", { c: K.bad, b: 1, s: 17 }); });
+    if (o.q1 !== undefined) s += tx(f.x(o.q1), top + hb + 17, `Q1 ${fm(o.q1)}`, { b: 1, s: 12, a: o.q3 !== undefined && f.x(o.q3) - f.x(o.q1) < 90 ? "end" : "middle" });
+    if (o.q3 !== undefined) s += tx(f.x(o.q3), top + hb + 17, `Q3 ${fm(o.q3)}`, { b: 1, s: 12, a: o.q1 !== undefined && f.x(o.q3) - f.x(o.q1) < 90 ? "start" : "middle" });
+    if (o.med !== undefined) s += tx(f.x(o.med), top + hb + 33, `median ${fm(o.med)}`, { b: 1, s: 12, c: K.ink });
+    if (o.iqr && o.q1 !== undefined && o.q3 !== undefined) s += V.hspan(f, o.q1, o.q3, top - 12, `IQR ${fm(o.q3 - o.q1)}`, K.lim, 1.9);
+    o.vals.forEach((v, i) => { const y = f.B - r - 3 - rw[i] * (2 * r + 1);
+      s += `<circle cx="${p1(f.x(v))}" cy="${p1(y)}" r="${r}" fill="${ox.has(v) && o.fence ? K.bad : (o.colors && o.colors[i]) || K.main}" stroke="#fff" stroke-width="1.3"/>`; });
+    if (o.over) s += o.over(f, { top, hb, mid });
+    return s + f.close;
+  };
   V.interval = (o) => {
     const f = G.frame({ W: 460, H: o.H || 118, L: 20, R: 20, T: 34, B: 34, x0: o.x0, x1: o.x1, y0: 0, y1: 1, yticks: [], xf: o.xf, xticks: o.xticks, xlab: o.xlab, label: o.label || "Interval on a number line", wide: false });
     const y = (f.T + f.B) / 2 - 2;
@@ -271,10 +334,10 @@
     return s + f.close;
   };
 
-  // A table drawn as the picture. o: { head, rows, hi:[[r,c]], cls }
+  // A table drawn as the picture. o: { head, rows, hi:[[r,c]] (amber), hi2:[[r,c]] (green: a second kind of cell, e.g. the denominator), cap (legend line under the table), cls }
   V.table = (o) => {
-    const hi = new Set((o.hi || []).map((p) => p.join(",")));
-    return `<div class="tbl-wrap"><table class="tbl trn-tbl${o.cls ? " " + o.cls : ""}"><thead><tr>${o.head.map((h, j) => `<th scope="col"${j ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${o.rows.map((r, i) => `<tr>${r.map((c, j) => `<${j === 0 ? 'th scope="row"' : "td"} class="${j ? "num" : ""}${hi.has(i + "," + j) ? " on" : ""}">${c}</${j === 0 ? "th" : "td"}>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    const key = (l) => new Set((l || []).map((p) => p.join(","))), hi = key(o.hi), hi2 = key(o.hi2);
+    return `<div class="tbl-wrap"><table class="tbl trn-tbl${o.cls ? " " + o.cls : ""}"><thead><tr>${o.head.map((h, j) => `<th scope="col"${j ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${o.rows.map((r, i) => `<tr>${r.map((c, j) => `<${j === 0 ? 'th scope="row"' : "td"} class="${j ? "num" : ""}${hi.has(i + "," + j) ? " on" : ""}${hi2.has(i + "," + j) ? " on2" : ""}">${c}</${j === 0 ? "th" : "td"}>`).join("")}</tr>`).join("")}</tbody></table></div>${o.cap ? `<p class="trn-cap">${o.cap}</p>` : ""}`;
   };
   V.ctrl = (o) => G.ctrlSVG(o);
 
