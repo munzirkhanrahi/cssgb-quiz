@@ -11,7 +11,7 @@
   const fx = (x, d = 2) => G.num(x, d);
   T.fx = fx;
   // numbers in working lines: fixed decimals, with the minus sign a typographer would use
-  T.n = (x, d = 2) => (isFinite(x) ? fx(x, d).replace("-", "−") : "—");
+  T.n = (x, d = 2) => (isFinite(x) ? fx(x, d).replace(/^-(?=0(\.0+)?$)/, "").replace("-", "−") : "—"); // a value that rounds to zero is written 0, never −0
   T.sg = (x, s = 4) => (isFinite(x) ? G.sig(x, s).replace("-", "−") : "—");
 
   // Upper-tail area of the standard normal, P(Z > z), accurate to about 1e-15 (the site's G.Phi is good to 1e-7, which can flip the fifth decimal of a table value)
@@ -137,6 +137,23 @@
     return s + f.close;
   };
 
+  // Horizontal bars drawn to one scale (a ladder of quantities). o: { rows:[{label, v (null: name only, no bar yet), c, text, thin, inner (figure inside the bar's end)} | null for a slot kept empty], max, H, L (label width), R (room for the values), over(g) } g: { x(v), y(i) (centre of slot i), L, R, W }
+  V.hbars = (o) => {
+    const W = 460, L = o.L || 96, R = o.R || 78, rh = 34, T = 10, n = o.rows.length, H = o.H || T + n * rh + 10, pw = W - L - R, g = { x: (v) => L + (v / o.max) * pw, y: (i) => T + i * rh + rh / 2, L, R: W - R, W };
+    let s = "";
+    o.rows.forEach((r, i) => {
+      if (!r) return;
+      const y = g.y(i);
+      if (r.v === null) { s += tx(L - 8, y + 4.5, r.label, { a: "end", s: 12.5, t: 1 }); return; } // named, not yet drawn
+      const w = Math.max(1.5, g.x(r.v) - L), h = r.thin ? 10 : 22;
+      s += tx(L - 8, y + 4.5, r.label, { a: "end", s: 12.5, b: !r.thin, t: r.thin }) + `<rect x="${L}" y="${p1(y - h / 2)}" width="${p1(w)}" height="${h}" rx="${r.thin ? 2 : 3}" fill="${r.c || K.main}"/>`
+        + (r.text ? (r.inner ? tx(L + w - 7, y + 4.5, r.text, { a: "end", s: 12.5, b: 1, c: "#fff" }) : tx(L + w + 6, y + 4.5, r.text, { a: "start", s: 12.5, b: !r.thin, t: r.thin })) : ""); // inner: the figure sits inside the bar's end, in white, leaving the space beyond for a label
+    });
+    s += ln(L, T, L, H - 8, K.soft, 1.2);
+    if (o.over) s += o.over(g);
+    return svg(W, H, o.label || "Bars to one scale", s);
+  };
+
   // Dot plot of a short list of values on a number line. o: { vals, x0, x1, mean, median, devs, marks:[{x,label,c}], xticks, xf, r, over(f) }
   V.dots = (o) => {
     const mr = o.meanRow ? 18 : 0; // room under the axis for the mean's marker and label when an axis title is shown too
@@ -155,7 +172,7 @@
 
   // Scatter with optional fitted line, means and residuals. o: { pts, x0, x1, y0, y1, line:[a,b], means, resid, hl, xlab, ylab, xf, yf, over(f) }
   V.scatter = (o) => {
-    const f = G.frame({ W: 460, H: o.H || 250, L: 50, R: 16, T: 20, B: 44, x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, xlab: o.xlab, ylab: o.ylab, xf: o.xf, yf: o.yf, label: o.label || "Scatter plot", wide: false });
+    const f = G.frame({ W: 460, H: o.H || 250, L: 50, R: 16, T: o.T || 20, B: 44, x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, xlab: o.xlab, ylab: o.ylab, xf: o.xf, yf: o.yf, label: o.label || "Scatter plot", wide: false });
     let s = f.open + f.axes;
     if (o.means) { const mx = G.st.mean(o.pts.map((p) => p[0])), my = G.st.mean(o.pts.map((p) => p[1])); s += ln(f.x(mx), f.T, f.x(mx), f.B, K.soft, 1.2, "4 4") + ln(f.L, f.y(my), f.R, f.y(my), K.soft, 1.2, "4 4"); }
     if (o.line) {

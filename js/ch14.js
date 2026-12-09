@@ -46,7 +46,9 @@ G.chapter({
           ["ndc", "1.41 × PV ÷ GRR, truncated", "5"]
         ])}
         ${G.w("grr")}
+        ${G.w("tr-grr")}
         <p><b>Precision-to-tolerance (P/T):</b> replace TV with tolerance ÷ 6, so %GRR = 100 × 6 × GRR ÷ tolerance. Six covers 99.73% of the variation; some practitioners use 5.15 (99%).</p>
+        ${G.w("tr-pt")}
         ${G.tab(`<p>Tab Figure 14.6 (p. 240) and copy the K₁, K₂, K₃ and D₄ values onto the tab. Write the formula for AV with its subtraction term — it's the one people get wrong.</p>`)}`
     },
     {

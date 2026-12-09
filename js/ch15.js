@@ -15,6 +15,7 @@ G.chapter({
           ["Z<sub>L</sub> = (x̄ − LSL) ÷ σ̂", "0.065 ÷ 0.024", "2.70 → 0.35% underweight"],
           ["Natural limits", "1.065 ± 3 × 0.024", "0.993 to 1.137 — wider than the spec, so not capable"]
         ])}
+        ${G.w("tr-oos")}
         <p>Software rule violations on the X̄ chart (Figure 15.2) must be investigated and the limits recalculated before they're used. Check the range chart first: variation must be in control before the averages mean anything.</p>
         ${G.trap(`<p>“The parts are all in spec, so the out-of-control points don't matter” is quadrant 3 thinking. An unpredictable process can go out of spec at any time — investigate. And never plot specification limits on an X̄ chart.</p>`)}`
     },
@@ -61,8 +62,10 @@ G.chapter({
           <li>Cp = 2 with Cpk = 1.5 is the Six Sigma convention. Cp above about 3 suggests a loose specification or a chance to use a cheaper process.</li>
           <li>A high Cpk from a small sample isn't worth much — its confidence interval is wide.</li>
         </ul>
+        ${G.w("tr-cpz")}
         <p>Examples: packing weight Cp = 0.1 ÷ (6 × 0.024) = 0.69, Cpk = 1.46 ÷ 3 = 0.49, Cr = 1 ÷ 0.69 ≈ 1.45 (145% of the tolerance used; 0.144 ÷ 0.1 = 1.44 before rounding). Weekly-sampled devices, s = 0.004, spec 9.99–10.03, mean 10.014: Pp = 0.04 ÷ 0.024 = 1.667, Ppk = min(2.00, 1.33) = 1.33. Figure 15.6 (target 4.553 between 4.540 and 4.566, mean 4.54289): PPL 0.31, PPU 2.48, Cpm ≈ 0.41, 17.7% expected below the LSL.</p>
         ${G.w("indexpick")}
+        ${G.w("tr-ppk")}
         ${G.flag(`<p>Two calibration notes. (1) The packing Cpk of 0.49 uses σ rounded to 0.024; unrounded (0.02428) it's 0.48 — expect rounding-level differences between answer options. (2) p. 263 says Pp, Ppk and Cpm “require stability of the process”, but p. 264 reports that AIAG and ANSI recommend Pp and Ppk precisely when the process is <i>not</i> in control (and quotes Montgomery calling them “a waste of engineering and management effort”). The consistent reading: Pp/Ppk describe past performance from overall s; they predict nothing for an unstable process.</p>`)}
         ${G.trap(`<p>Cp vs Pp is <b>which σ</b>, not which formula — within-subgroup (R̄/d₂) vs overall sample s. If a question gives you R̄ and d₂, it's heading for Cp/Cpk; if it gives a sample standard deviation from long-term data, Pp/Ppk.</p>`)}
         ${G.tab(`<p>One tab for p. 261–265: Cp, Cpk, Pp, Ppk, Cpm, Cr side by side, and d₂ for n = 2–5 (1.128, 1.693, 2.059, 2.326). Put the normal table tab right behind it.</p>`)}`
@@ -79,6 +82,7 @@ G.chapter({
           ["5", "3.5", "233"],
           ["6", "4.5", "3.4"]
         ])}
+        ${G.w("tr-sigma")}
         ${G.trap(`<p>Sigma level conversions go one way at a time: short-term Z − 1.5 = long-term Z. If you're given long-term data (a DPMO from a year of production), <b>add</b> 1.5 to report the conventional short-term sigma level. And the AIAG advice is to use Pp/Ppk together with Cp/Cpk — the gap between them shows how much is lost to long-term shifts.</p>`)}`
     }
   ],

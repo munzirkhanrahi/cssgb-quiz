@@ -45,7 +45,8 @@ G.chapter({
         <p>H₀: ρ = 0. Test statistic <b>t = r ÷ √[(1 − r²) ÷ (n − 2)]</b> with <b>n − 2</b> df. Conditions: for each x, y is normal and independent with equal spread. Exercise data: t = 0.972 ÷ √(0.0552 ÷ 4) = 8.27 (8.39 with r unrounded) &gt; 2.132 (one-tailed, α 0.05, df 4) → reject; positive correlation.</p>
         ${G.flag(`<p>Step 4 of the procedure (p. 284) says to use <b>n − 1</b> degrees of freedom, and so does the confidence-interval formula above it. The example correctly uses n − 2 — two parameters (slope and intercept) are estimated from the data.</p>`)}
         ${G.flag(`<p>The 3-point example (3,2), (3,3), (6,4) gives r = 0.866, p = 0.333. The handbook adds “there is a 0.33 probability of mistakenly rejecting the hypothesis.” Not quite: 0.333 is the probability of a correlation at least this strong <i>if there were no relationship</i>. With only three points, r = 0.87 is easy to get by chance — which is the real lesson.</p>`)}
-        ${G.trap(`<p>A big |r| from a tiny sample isn't significant; a small r from a huge sample can be. Always pair r with its p-value. And r measures linear association only — a perfect U-shaped curve can give r ≈ 0.</p>`)}`
+        ${G.trap(`<p>A big |r| from a tiny sample isn't significant; a small r from a huge sample can be. Always pair r with its p-value. And r measures linear association only — a perfect U-shaped curve can give r ≈ 0.</p>`)}
+        ${G.w("tr-corr")}`
     },
     {
       id: "regress", title: "Simple linear regression", bok: "IV.A.2", level: "Evaluate", hy: true, pages: "286–292",
