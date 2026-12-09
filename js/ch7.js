@@ -28,6 +28,7 @@ G.chapter({
     {
       id: "prio", title: "Prioritization matrix vs matrix diagram", bok: "II.D", level: "Apply", hy: true, pages: "127–131",
       html: `
+        ${G.w("tr-primat")}
         ${G.w("primatrix")}
         ${G.flag(`<p>In Fig. 7.13 (p. 131) the cost column contradicts the text. The text says packages A and C have the lowest cost and get 3.5 each, B is most expensive and gets 1, and D gets 3. Applying that gives A = 1.05, B = 0.30, C = 1.05, D = 0.90 in the cost column — but the figure prints 0.45, 1.20, 0.45, 0.90, which matches the opposite ranking. Totals move (A 3.40, B 1.40, C 3.60, D 1.90 using the text), but <b>package C wins either way</b>. On exam calculations, apply the method, not the printed figure.</p>`)}
         <div class="grid2">

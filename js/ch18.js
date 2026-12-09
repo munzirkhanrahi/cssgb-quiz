@@ -43,6 +43,7 @@ G.chapter({
         <p><b>FTA</b> is a top-down analysis: start from the system failure (top event) and work down through combinations of lower-level events joined by logic gates. Mainly a reliability-engineering tool, it also works for program planning — a top-level objective broken into next-tier objectives with AND/OR relationships.</p>
         <p>Uses: understand the AND/OR logic of a failure; find the significant contributors and prioritize; optimize resources for the highest system reliability; help maintenance troubleshoot to the root cause.</p>
         <p>Unlike the 5 Whys, which follows one chain, FTA allows several causes at each level, in combination or independently, each with its own probability.</p>
+        ${G.w("tr-ftagate")}
         ${G.w("fta")}
         ${G.table(["Gate", "Top event occurs when", "Probability (independent events)"], [
           ["AND", "All inputs occur", "p₁ × p₂ × … (redundancy — much smaller)"],

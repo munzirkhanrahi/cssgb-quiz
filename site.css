@@ -841,6 +841,11 @@ html[data-theme="dark"] .trn { --acc: var(--cc-l); }
   .trn-tbl.qfd thead th.num { padding-left: .1rem; padding-right: .1rem; }
   .trn-tbl.qfd thead .qh { display: block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 7rem; margin: 0 auto; text-align: start; }
 }
+@media (max-width: 340px) { /* the prioritization matrix has up to four criteria plus a name and a total column */
+  .trn-tbl.pm { font-size: .74rem; }
+  .trn-tbl.pm th, .trn-tbl.pm td { padding: .3rem .12rem; }
+  .trn-tbl.pm thead th { font-size: .72rem; }
+}
 .trn-cap { margin: .3rem .2rem .1rem; font-size: .82rem; color: var(--ink-soft); text-align: center; max-width: none; }
 .trn-sw { display: inline-block; width: .9em; height: .9em; margin: 0 .3em 0 .7em; border-radius: 2px; vertical-align: -.12em; }
 .trn-sw.a { background: var(--limit-wash); box-shadow: inset 0 0 0 1px var(--limit); }
