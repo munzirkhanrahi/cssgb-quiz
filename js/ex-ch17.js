@@ -52,17 +52,420 @@
         note: `df ${df} · critical ${crit} · ${rej ? "reject H₀" : "fail to reject H₀"}`,
         trap: `“Fail to reject H₀” is not “H₀ is true”: the sample just did not give enough evidence. Also check the table's header: some t tables are labelled by one-tail area, others by two-tail area. Two-tailed tests at α = ${alpha} need the column for ${a} in one tail.`,
         draw(k) {
-          const marks = [];
-          if (k >= 4) (tail === "two" ? [-tc, tc] : tail === "left" ? [-tc] : [tc]).forEach((x) => marks.push({ x, label: n(x, 3), c: K.lim, a: x < 0 ? "end" : "start" }));
-          if (k >= 3) marks.push({ x: t, label: `t = ${n(t)}`, c: K.ink, row: 1, dash: true, a: (t < 0) === (Math.abs(t) > tc) ? "end" : "start" }); // the label sits on the side away from the critical line
-          const shade = [];
-          if (k >= 4) { if (tail !== "right") shade.push({ a: -lim, b: -tc, c: K.bad, op: 0.5 }); if (tail !== "left") shade.push({ a: tc, b: lim, c: K.bad, op: 0.5 }); }
-          return V.dens({
-            x0: -lim, x1: lim, pdf: (x) => st.tpdf(x, df), H: 250, B: 50, xticks: [-3, -2, -1, 0, 1, 2, 3], xf: (v) => String(v).replace("-", "−"), xlab: "t (standard errors from the claimed mean)",
+          return testPic({
+            pdf: (x) => st.tpdf(x, df), x0: -lim, x1: lim, xticks: TICKS(lim), xf: sg, xlab: "t (standard errors from the claimed mean)",
             label: `t curve with ${df} degrees of freedom, rejection regions and the test statistic`,
-            shade, marks,
-            labels: k === 0 ? [{ x: -lim * 0.62, y: 0.36, t: `If H₀ is true, t follows this curve (df = ${df})`, c: K.main, b: 1, s: 11.5 }] : [],
-            over: (fr) => (k >= 5 ? V.tx(fr.x(lim * 0.52), fr.T + 70, rej ? "reject H₀" : "fail to reject H₀", { b: 1, s: 14, c: rej ? K.bad : K.ok }) : ""),
+            hint: `If H₀ is true, t follows\nthis curve (df = ${df})`,
+            cuts: k >= 4 ? cutsOf(tail, tc).map((x) => ({ x, label: n(x, 3), a: x < 0 ? "end" : "start" })) : [], shade: k >= 4 ? shadeOf(tail, tc, lim) : [],
+            stat: k >= 3 ? t : undefined, statLabel: `t = ${n(t)}`, verdict: k >= 5 ? VERD(rej) : null,
+          });
+        },
+      };
+    },
+  });
+
+  /* =================== Batch 2b: intervals, the Z test, paired and two-sample tests, F =================== */
+  const sig3 = (x) => { const dp = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(x)))); return [T.r(x, dp), dp]; }; // a value to three significant figures, with the decimals that takes
+  const zc = (a) => +T.zinv(a).toFixed(3); // normal table: the z with upper-tail area a
+  const tc3 = (a, df) => +st.tinv(1 - a, df).toFixed(3);
+  const sg = (v) => String(v).replace("-", "−");
+  const TICKS = (lim) => (lim > 6 ? [-9, -6, -3, 0, 3, 6, 9] : [-3, -2, -1, 0, 1, 2, 3]).filter((v) => Math.abs(v) <= lim); // only the ticks the axis reaches
+  // The picture of a test: the curve the statistic follows if H₀ is true, the rejection regions once the critical values are known, the statistic once it is computed.
+  // o: { pdf, x0, x1, cuts:[{x, label, a}], shade:[{a, b}], stat, statLabel, verdict:{text, c}, hint, xticks, xf, xlab, label }
+  const testPic = (o) => {
+    const marks = (o.cuts || []).map((c) => ({ x: c.x, label: c.label, c: K.lim, a: c.a }));
+    if (o.stat !== undefined) {
+      // the statistic's label goes where no critical line runs through it: centred if it can be, else to the side that is clear (the frame is 460 wide with 14 px margins)
+      const ppu = 432 / (o.x1 - o.x0), px = (v) => 14 + (v - o.x0) * ppu, sx = px(o.stat), w = 6 * String(o.statLabel).replace(/<[^>]*>/g, "").length;
+      const span = (an) => (an === "start" ? [sx - 3, sx + w + 3] : an === "end" ? [sx - w - 3, sx + 3] : [sx - w / 2 - 3, sx + w / 2 + 3]);
+      const clear = (an) => { const [l, r] = span(an); return l >= 2 && r <= 458 && !(o.cuts || []).some((c) => px(c.x) >= l && px(c.x) <= r); };
+      marks.push({ x: o.stat, label: o.statLabel, c: K.ink, row: 1, dy: 3, dash: true, a: ["middle", "start", "end"].find(clear) || "middle", h: true });
+    }
+    return V.dens({
+      x0: o.x0, x1: o.x1, pdf: o.pdf, H: 256, B: 58, T: 42, xticks: o.xticks, xf: o.xf, xlab: o.xlab, label: o.label, shade: o.shade || [], marks,
+      over: (fr) => (o.verdict ? V.tx(fr.W / 2, fr.B + 31, o.verdict.text, { b: 1, c: o.verdict.c, s: 12.5 }) : "") + (o.hint && !marks.length ? o.hint.split("\n").map((h, i) => V.tx(o.hintEnd ? fr.R - 6 : fr.L + 6, fr.T + 14 + i * 14, h, { a: o.hintEnd ? "end" : "start", s: 11.5, b: 1, c: K.main })).join("") : ""), // the verdict sits between the axis numbers and the axis title
+    });
+  };
+  const VERD = (rej) => ({ text: rej ? "reject H₀" : "fail to reject H₀", c: rej ? K.bad : K.ink });
+
+  /* ---------- confidence interval for a mean ---------- */
+  const CIC = [
+    { what: "cost per order", pre: "$", u: "", d: 2, mu: [62.5, 78.25, 95], s: [25, 37.5, 45] },
+    { what: "breaking strength of a cable", pre: "", u: "N", d: 1, mu: [450, 500, 600], s: [18, 24, 30] },
+    { what: "fill volume of a bottle", pre: "", u: "ml", d: 1, mu: [330, 500, 750], s: [2.5, 4, 6] },
+    { what: "cycle time of an order", pre: "", u: "min", d: 2, mu: [12, 15, 20], s: [1.5, 2, 3] },
+  ];
+  const cf = (c, v) => c.pre + n(v, c.d) + (c.u ? "&nbsp;" + c.u : "");
+  const cical = (p) => {
+    const c = CIC[p.ci], z = p.kind === "z", [se, sdp] = sig3(p.s / Math.sqrt(p.nn)), a = T.r((1 - p.conf) / 2, 4), df = p.nn - 1;
+    const crit = z ? zc(a) : tc3(a, df), E = T.r(crit * se, c.d);
+    return { se, sdp, a, df, crit, E, lo: T.r(p.xbar - E, c.d), hi: T.r(p.xbar + E, c.d) };
+  };
+  const CIASK = { lower: "the lower limit of the confidence interval", upper: "the upper limit of the confidence interval", margin: "the margin of error E" };
+  const CICH = ["Reject H₀: the claimed mean lies outside the interval", "Fail to reject H₀: the claimed mean lies inside the interval"];
+  T.add({
+    id: "cimean", ch: 17, title: "Confidence interval for a mean", pg: "pp. 302–307",
+    skill: "Standard error, the Z or t value, the margin of error and the two limits; then read the interval as a two-sided test.",
+    tab: "Tab the two interval formulas side by side (σ known: Z; σ unknown: t with n − 1 degrees of freedom) and note which table each one uses.",
+    ex: { ci: 0, kind: "z", nn: 32, xbar: 78.25, s: 37.5, conf: 0.95, want: "lower", hb: true },
+    gen: (R) => {
+      for (;;) {
+        const ci = R.int(0, CIC.length - 1), c = CIC[ci], kind = R.pick(["z", "t", "t"]), nn = kind === "z" ? R.pick([16, 25, 36, 49, 64]) : R.pick([8, 10, 12, 15, 20, 25]);
+        const s = R.pick(c.s), mu = R.pick(c.mu), conf = R.pick([0.9, 0.95, 0.95, 0.99]), want = R.pick(["lower", "upper", "margin", "decision", "decision"]);
+        const xbar = T.r(mu + R.pick([-0.9, -0.5, 0.4, 0.8, 1.2]) * s / Math.sqrt(nn), c.d), p = { ci, kind, nn, xbar, s, conf, want }, q = cical(p);
+        if (want !== "decision") return p;
+        const inside = R.pick([true, false]);
+        p.mu0 = T.r(xbar + (inside ? R.pick([-0.6, -0.3, 0.2, 0.5]) : R.pick([-2, -1.5, 1.4, 1.9])) * q.E, c.d);
+        if (Math.abs(p.mu0 - q.lo) >= 0.1 * q.E && Math.abs(p.mu0 - q.hi) >= 0.1 * q.E && (p.mu0 > q.lo && p.mu0 < q.hi) === inside) return p; // never a close call
+      }
+    },
+    solve(p) {
+      const c = CIC[p.ci], q = cical(p), z = p.kind === "z", f = (v) => cf(c, v), conf = Math.round(p.conf * 100), nn = p.nn, want = p.want, dec = want === "decision", alpha = T.r(1 - p.conf, 2);
+      const inside = dec && p.mu0 > q.lo && p.mu0 < q.hi, nd = (v) => n(v, c.d), sym = z ? "σ" : "s", crit = z ? "Z" : "t";
+      const steps = [
+        [z ? "The population standard deviation σ is known, so the interval uses the normal (Z) table." : "Only the sample standard deviation s is known, not σ, so the interval uses the t table, with n − 1 degrees of freedom.",
+          z ? "σ known → Z" : `σ unknown → t&nbsp;&nbsp; df = n − 1 = ${nn} − 1 = ${q.df}`],
+        [`The standard error says how far a sample mean of ${nn} typically lands from the true mean.`, `SE = ${sym} ÷ √n = ${nd(p.s)} ÷ √${nn} = ${n(q.se, q.sdp)}`],
+        [`${conf}% confidence leaves α = ${alpha} outside the interval, split into α ÷ 2 = ${q.a} in each tail. Look up the ${z ? "Z" : "t"} value for that tail area${z ? "" : " and " + q.df + " degrees of freedom"}.`, z ? `${crit}<sub>${q.a}</sub> = ${n(q.crit, 3)}` : `${crit}<sub>${q.a}, ${q.df}</sub> = ${n(q.crit, 3)}`],
+        [`The margin of error is that many standard errors.`, `E = ${crit} × SE = ${n(q.crit, 3)} × ${n(q.se, q.sdp)} = ${nd(q.E)}`],
+        [`Go one margin either side of the sample mean.`, `x̄ − E = ${nd(p.xbar)} − ${nd(q.E)} = ${nd(q.lo)}<br>x̄ + E = ${nd(p.xbar)} + ${nd(q.E)} = ${nd(q.hi)}`],
+      ];
+      if (dec) steps.push([inside ? `The claimed mean ${f(p.mu0)} lies inside the interval, so the data do not rule it out. A two-sided test at α = ${alpha} fails to reject H₀: μ = ${f(p.mu0)}.` : `The claimed mean ${f(p.mu0)} lies outside the interval, so the data rule it out. A two-sided test at α = ${alpha} rejects H₀: μ = ${f(p.mu0)}.`,
+        `${nd(p.mu0)} is ${inside ? "inside" : "outside"} (${nd(q.lo)}, ${nd(q.hi)}) → ${inside ? "fail to reject" : "reject"} H₀`]);
+      const ans = want === "lower" ? q.lo : want === "upper" ? q.hi : want === "margin" ? q.E : inside ? 1 : 0;
+      return {
+        p, chk: { se: q.se, sdp: q.sdp, a: q.a, crit: q.crit, df: q.df, E: q.E, lo: q.lo, hi: q.hi, inside }, ans, dp: c.d, choices: dec ? CICH : undefined,
+        story: `From ${nn} measurements of the ${c.what}, the sample mean is ${f(p.xbar)} and ${z ? `the population standard deviation is known: σ = ${f(p.s)}` : `the sample standard deviation is s = ${f(p.s)}`}. ${dec ? `Build the ${conf}% confidence interval and use it to test the claim that the true mean is ${f(p.mu0)} (two-sided, α = ${alpha}).` : `Build the ${conf}% confidence interval for the true mean.`}`,
+        ask: dec ? `the conclusion of the two-sided test of H₀: μ = ${f(p.mu0)} at α = ${alpha}` : CIASK[want], hint: dec ? "Choose the conclusion that the interval supports." : `Round to ${c.d} decimals.`, steps,
+        note: `${crit} ${n(q.crit, 3)} · E = ${nd(q.E)} · interval ${nd(q.lo)} to ${nd(q.hi)}.${p.hb ? " The handbook prints $65.25 to $91.25: it rounds the margin to $13.00 first. With the margin kept at $12.99 the limits are $65.26 and $91.24. With σ unknown and n = 25 (s = 37.50) the same layout uses t = 2.064 on 24 df: E = 15.48, so $62.77 to $93.73, a wider interval." : ""}`,
+        trap: z ? "Z is for a known σ. If only s is known, use t with n − 1 degrees of freedom: the interval comes out wider. A 95% confidence level describes the method, not a 95% chance that this one interval holds μ."
+          : "With only s known, use t with n − 1 degrees of freedom, not Z: the interval is wider, most of all for small n. More confidence (99% rather than 95%) widens the interval; four times the sample halves it.",
+        draw(k) {
+          const E = q.E; let xa = p.xbar - 1.75 * E, xb = p.xbar + 1.75 * E;
+          if (dec) { xa = Math.min(xa, p.mu0 - 0.5 * E); xb = Math.max(xb, p.mu0 + 0.5 * E); }
+          const f2 = G.frame({ W: 460, H: 204, L: 20, R: 20, T: 46, B: 38, x0: xa, x1: xb, y0: 0, y1: 1, yticks: [], xf: (v) => sg(+v.toFixed(c.d)), xlab: c.what + (c.u ? ` (${c.u})` : c.pre ? " ($)" : ""), label: `Confidence interval for the mean ${c.what}`, wide: false });
+          const X = f2.x, yA = 74, yB = 118, yC = 146, edge = (x, half) => (x - half < 6 ? "start" : x + half > f2.W - 6 ? "end" : "middle");
+          let s = f2.open + f2.axes;
+          if (dec) { // the claimed mean: a line drawn first, so every label after it can sit on a white halo; its verdict appears with the last step
+            const xm = X(p.mu0);
+            s += V.ln(xm, f2.T - 10, xm, f2.B, K.lim, 1.8, "5 4") + V.tx(xm, f2.T - 30, `claim μ₀ = ${nd(p.mu0)}`, { c: K.lim, b: 1, s: 12, a: edge(xm, 76) });
+            if (k >= 6) s += V.tx(xm, f2.T - 16, inside ? "inside → fail to reject H₀" : "outside → reject H₀", { c: inside ? K.ink : K.bad, b: 1, s: 12, a: edge(xm, 76) }); // both lines share one anchor so they stay aligned
+          }
+          if (k >= 5) s += `<rect x="${X(q.lo).toFixed(1)}" y="${yA - 7}" width="${(X(q.hi) - X(q.lo)).toFixed(1)}" height="14" rx="7" fill="${K.main}" opacity=".3" stroke="${K.main}" stroke-width="2"/>` + V.ln(X(q.lo), yA - 11, X(q.lo), yA + 11, K.main, 2.4) + V.ln(X(q.hi), yA - 11, X(q.hi), yA + 11, K.main, 2.4) + V.tx(X(q.lo), yA + 24, nd(q.lo), { b: 1, c: K.main, s: 12.5, h: true }) + V.tx(X(q.hi), yA + 24, nd(q.hi), { b: 1, c: K.main, s: 12.5, h: true });
+          s += `<circle cx="${X(p.xbar).toFixed(1)}" cy="${yA}" r="5.5" fill="${K.ink}"/>` + V.tx(X(p.xbar), yA - 15, `x̄ = ${nd(p.xbar)}`, { s: 11.5, b: 1, h: true });
+          if (k >= 2) s += V.hspan(f2, p.xbar - q.se, p.xbar + q.se, yB, `SE = ${n(q.se, q.sdp)}`, K.soft, 1.9, { h: true });
+          if (k >= 4) s += V.hspan(f2, p.xbar - E, p.xbar + E, yC, `E = ${n(q.crit, 3)} × SE = ${nd(E)}`, K.lim, 1.9, { h: true });
+          return s + f2.close;
+        },
+      };
+    },
+  });
+
+  /* ---------- one-sample Z test (σ known) ---------- */
+  const ZCTX = CTX.concat([{ what: "weight of a part", u: "", mu0: [1.84], s: [0.03], d: 2 }]); // the last one is the handbook's vendor example
+  const zcalc = (p) => {
+    const a = TAILS[p.tail].area(p.alpha), [se, sdp] = sig3(p.sigma / Math.sqrt(p.nn)), z = (p.xbar - p.mu0) / se, zcrit = zc(a);
+    return { a, se, sdp, z, zcrit, rej: reject(p.tail, z, zcrit), ztrue: (p.xbar - p.mu0) / (p.sigma / Math.sqrt(p.nn)) };
+  };
+  T.add({
+    id: "ztest", ch: 17, title: "One-sample Z test (σ known)", pg: "pp. 302–307",
+    skill: "Standard error from a known σ, the Z statistic, the critical value from the normal table, and the decision.",
+    tab: "Tab the normal table and write the two common critical values beside it: 1.645 (one tail, α 0.05) and 1.96 (two tails, α 0.05).",
+    ex: { ci: 4, mu0: 1.84, nn: 64, xbar: 1.88, sigma: 0.03, tail: "two", alpha: 0.05, want: "z", hb: true },
+    gen: (R) => {
+      const tail = R.pick(["two", "two", "left", "right"]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), want = R.pick(["z", "z", "decision"]), target = R.pick([true, false]); // the outcome is chosen first, so reject and fail to reject are equally likely whatever the tail
+      for (;;) {
+        const ci = R.int(0, 3), c = ZCTX[ci], nn = R.pick([9, 16, 25, 36, 49, 64]), sigma = R.pick(c.s), mu0 = R.pick(c.mu0), zt = R.pick([-3.2, -2.6, -2.1, -1.7, -1.2, -0.6, 0.5, 1.0, 1.5, 1.9, 2.4, 2.9]);
+        const xbar = T.r(mu0 + (zt * sigma) / Math.sqrt(nn), c.d);
+        const p = { ci, mu0, nn, xbar, sigma, tail, alpha, want }, q = zcalc(p);
+        if (q.rej !== target) continue;
+        const cuts = tail === "two" ? [-q.zcrit, q.zcrit] : tail === "left" ? [-q.zcrit] : [q.zcrit], tight = Math.min(...cuts.map((x) => Math.abs(q.z - x)));
+        if (tight > 0.1 && Math.abs(q.z) > 0.15 && Math.abs(q.z - q.ztrue) <= 0.4 * Math.max(0.015, 0.005 * Math.abs(q.z))) return p; // not a close call, and the rounded SE does not move the answer
+      }
+    },
+    solve(p) {
+      const c = ZCTX[p.ci], { mu0, nn, xbar, sigma, tail, alpha } = p, f = (v) => sg(+v.toFixed(c.d)), q = zcalc(p), a = q.a, tc = q.zcrit, rej = q.rej, z = q.z, zr = T.r(z, 2), want = p.want; // zr: z as a person rounds it (an exact tie such as 2.375 goes up)
+      const unit = c.u ? "&nbsp;" + c.u : "";
+      const crit = tail === "two" ? `±${n(tc, 3)}` : tail === "left" ? `−${n(tc, 3)}` : n(tc, 3);
+      const cmp = tail === "two" ? `|z| = ${n(Math.abs(zr))} ${Math.abs(z) > tc ? ">" : "≤"} ${n(tc, 3)}` : tail === "left" ? `z = ${n(zr)} ${z < -tc ? "<" : "≥"} −${n(tc, 3)}` : `z = ${n(zr)} ${z > tc ? ">" : "≤"} ${n(tc, 3)}`;
+      const lim = Math.max(4.5, Math.ceil(Math.abs(z) + 1)), cuts = tail === "two" ? [-tc, tc] : tail === "left" ? [-tc] : [tc];
+      return {
+        p, chk: { se: q.se, sdp: q.sdp, z, zcrit: tc, rej, a }, ans: want === "z" ? z : rej ? 0 : 1, dp: 2, choices: want === "decision" ? ["Reject H₀", "Fail to reject H₀"] : undefined,
+        story: `A supplier says the ${c.what} averages ${f(mu0)}${unit}. You measure ${nn} units and the sample mean is ${f(xbar)}${unit}. From long experience the population standard deviation is known: σ = ${f(sigma)}${unit}. You want to know whether the true mean ${TAILS[tail].word} the claim, at α = ${alpha}.`,
+        ask: want === "z" ? "the test statistic z" : "the conclusion of the test", hint: want === "z" ? "Round to 2 decimals." : "Reject H₀ or fail to reject H₀.",
+        steps: [
+          [`Write the claim as the null hypothesis, and the question as the alternative. The ${tail === "two" ? "word “differs” means both tails" : tail === "left" ? "word “lower” puts all of α in the left tail" : "word “higher” puts all of α in the right tail"}.`, `H₀: μ = ${f(mu0)}&nbsp;&nbsp; H₁: ${TAILS[tail].h1(f(mu0))}&nbsp;&nbsp; α = ${alpha}`],
+          [`σ is known, so the standard error uses σ itself, not a sample estimate.`, `SE = σ ÷ √n = ${f(sigma)} ÷ √${nn} = ${n(q.se, q.sdp)}`],
+          [`The z statistic counts how many standard errors the sample mean is from the claim.`, `z = (x̄ − μ₀) ÷ SE = (${f(xbar)} − ${f(mu0)}) ÷ ${n(q.se, q.sdp)} = ${n(zr)}`],
+          [`Find the critical value in the normal table. There are no degrees of freedom, because σ is known. The tail area is ${tail === "two" ? "α ÷ 2 = " + a : "α = " + a}.`, `z<sub>${a}</sub> = ${n(tc, 3)}&nbsp;&nbsp; rejection region: z ${tail === "two" ? "&lt; −" + n(tc, 3) + " or z &gt; " + n(tc, 3) : tail === "left" ? "&lt; −" + n(tc, 3) : "&gt; " + n(tc, 3)}`],
+          [rej ? `The statistic falls inside the rejection region. Reject H₀: at α = ${alpha} the mean ${TAILS[tail].word} ${f(mu0)}${unit}.` : `The statistic is not in the rejection region. Fail to reject H₀: at α = ${alpha} this sample does not show that the mean ${TAILS[tail].word} ${f(mu0)}${unit}.`, `${cmp} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `critical ${crit} · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook's 95% interval agrees: 1.88 ± 1.960 × 0.00375 gives 1.8727 to 1.8874, which excludes 1.84." : ""}`,
+        trap: `σ known means Z; σ unknown means t, even for a large n (the two are nearly the same from about n = 30). Common critical values: 1.645 for one tail and 1.96 for two tails at α = 0.05. “Fail to reject H₀” is not “H₀ is true”.`,
+        draw(k) {
+          return testPic({
+            pdf: (x) => st.npdf(x), x0: -lim, x1: lim, xticks: TICKS(lim), xf: sg, xlab: "z (standard errors from the claimed mean)", label: "Standard normal curve with rejection regions and the test statistic",
+            hint: "If H₀ is true,\nz follows this curve",
+            cuts: k >= 4 ? cuts.map((x) => ({ x, label: n(x, 3), a: x < 0 ? "end" : "start" })) : [], shade: k >= 4 ? cuts.map((x) => (x < 0 ? { a: -lim, b: x, c: K.bad, op: 0.5 } : { a: x, b: lim, c: K.bad, op: 0.5 })) : [],
+            stat: k >= 3 ? z : undefined, statLabel: `z = ${n(zr)}`, verdict: k >= 5 ? VERD(rej) : null,
+          });
+        },
+      };
+    },
+  });
+
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const sigf = (x, N) => { const dp = Math.max(0, N - 1 - Math.floor(Math.log10(Math.abs(x)))); return [T.r(x, dp), dp]; }; // a value to N significant figures, with the decimals that takes
+  const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const DECIDE = ["Reject H₀", "Fail to reject H₀"];
+  const TAILSAY = {
+    two: "“Changed” means either direction, so both tails count.",
+    right: "A decrease makes before − after positive, so “decreased” is a right-tailed test on μ<sub>d</sub>.",
+    left: "An increase makes before − after negative, so “increased” is a left-tailed test on μ<sub>d</sub>.",
+  };
+  const cutsOf = (tail, tc) => (tail === "two" ? [-tc, tc] : tail === "left" ? [-tc] : [tc]);
+  const shadeOf = (tail, tc, lim) => cutsOf(tail, tc).map((x) => (x < 0 ? { a: -lim, b: x, c: K.bad, op: 0.5 } : { a: x, b: lim, c: K.bad, op: 0.5 }));
+  const cmpOf = (tail, t, tc, sym) => { const tr = T.r(t, 2); return tail === "two" ? `|${sym}| = ${n(Math.abs(tr))} ${Math.abs(t) > tc ? "&gt;" : "≤"} ${n(tc, 3)}` : tail === "left" ? `${sym} = ${n(tr)} ${t < -tc ? "&lt;" : "≥"} −${n(tc, 3)}` : `${sym} = ${n(tr)} ${t > tc ? "&gt;" : "≤"} ${n(tc, 3)}`; };
+  const regionOf = (tail, tc, sym) => (tail === "two" ? `${sym} &lt; −${n(tc, 3)} or ${sym} &gt; ${n(tc, 3)}` : tail === "left" ? `${sym} &lt; −${n(tc, 3)}` : `${sym} &gt; ${n(tc, 3)}`);
+
+  /* ---------- paired t test ---------- */
+  // Each reading has a partner; d = before − after. Data are whole numbers, so every total is exact.
+  const PC = [
+    { subj: "operator", what: "time to pack a pallet", u: "min", lo: 34, hi: 66, ev: "the new pallet layout" },
+    { subj: "part", what: "length of a machined part", u: "µm", lo: 5200, hi: 5280, ev: "the gage was recalibrated" },
+    { subj: "trainee", what: "quiz score", u: "points", lo: 52, hi: 88, ev: "the refresher course" },
+    { subj: "line", what: "defects per 1,000 units", u: "", lo: 16, hi: 44, ev: "the process change" },
+  ];
+  const PH1 = { two: "μ<sub>d</sub> ≠ 0", right: "μ<sub>d</sub> &gt; 0", left: "μ<sub>d</sub> &lt; 0" };
+  const PWORD = { two: "changed", right: "decreased", left: "increased" };
+  const pcalc = (p) => {
+    const nn = p.b.length, d = p.b.map((v, i) => v - p.a[i]), S1 = sum(d), S2 = sum(d.map((v) => v * v));
+    if (!S1) return null;
+    const q1 = T.r((S1 * S1) / nn, 2), SS = T.r(S2 - q1, 2);
+    if (SS <= 0) return null;
+    const [dbar, ddp] = sig3(S1 / nn), [sd, sdp] = sig3(Math.sqrt(SS / (nn - 1))), [se, sep] = sig3(sd / Math.sqrt(nn)), t = dbar / se;
+    const df = nn - 1, a = TAILS[p.tail].area(p.alpha), tc = tc3(a, df), texact = S1 / nn / (Math.sqrt((S2 - (S1 * S1) / nn) / (nn - 1)) / Math.sqrt(nn));
+    const mb = sum(p.b) / nn, ma = sum(p.a) / nn, vb = sum(p.b.map((v) => (v - mb) ** 2)) / (nn - 1), va = sum(p.a.map((v) => (v - ma) ** 2)) / (nn - 1);
+    const tp = (mb - ma) / (Math.sqrt((vb + va) / 2) * Math.sqrt(2 / nn)); // the same readings, wrongly run as two independent samples
+    return { nn, d, S1, S2, q1, SS, dbar, ddp, sd, sdp, se, sep, t, texact, df, a, tc, rej: reject(p.tail, t, tc), tp };
+  };
+  // Phase 1 of the picture: one row per pair, the before reading (hollow) joined to the after reading (filled).
+  const dumbbells = (p, c, q, k) => {
+    const nn = q.nn, rh = 24, all = p.b.concat(p.a), lo = Math.min(...all), hi = Math.max(...all), pad = Math.max(1, (hi - lo) * 0.1);
+    const f = G.frame({ W: 460, H: 96 + nn * rh, L: 80, R: 70, T: 34, B: 44, x0: lo - pad, x1: hi + pad, y0: 0, y1: 1, yticks: [], xf: (v) => String(Math.round(v)), xlab: c.what + (c.u ? ` (${c.u})` : ""), label: `Each ${c.subj} measured before and after`, wide: false });
+    let s = f.open + f.axes + `<circle cx="${f.L + 4}" cy="14" r="5" fill="var(--sheet)" stroke="${K.ink}" stroke-width="2"/>` + V.tx(f.L + 14, 18, "before", { a: "start", s: 12, b: 1 }) + `<circle cx="${f.L + 82}" cy="14" r="5.5" fill="${K.ink}"/>` + V.tx(f.L + 92, 18, "after", { a: "start", s: 12, b: 1 });
+    p.b.forEach((bv, i) => {
+      const y = f.T + 12 + i * rh, dv = q.d[i], col = k < 1 || dv === 0 ? K.soft : dv > 0 ? K.main : K.bad;
+      s += V.tx(f.L - 10, y + 4, `${cap1(c.subj)} ${i + 1}`, { a: "end", s: 11.5, t: 1 }) + V.ln(f.x(bv), y, f.x(p.a[i]), y, col, 3) + `<circle cx="${f.x(bv).toFixed(1)}" cy="${y}" r="5" fill="var(--sheet)" stroke="${K.ink}" stroke-width="2"/><circle cx="${f.x(p.a[i]).toFixed(1)}" cy="${y}" r="5.5" fill="${K.ink}"/>`;
+      if (k >= 1) s += V.tx(f.W - 8, y + 4, `d = ${dv > 0 ? "+" : ""}${sg(dv)}`, { a: "end", s: 12, b: 1, c: col === K.soft ? K.ink : col });
+    });
+    return s + f.close;
+  };
+  T.add({
+    id: "pairedt", ch: 17, title: "Paired t test", pg: "pp. 312–317",
+    skill: "Differences, their mean and standard deviation, the t statistic on n − 1 degrees of freedom, and the decision.",
+    tab: "Tab the paired-t formulas (d̄, s<sub>d</sub>, t = d̄ ÷ (s<sub>d</sub> ÷ √n)) and write “df = n − 1, not 2n − 2” beside them.",
+    ex: { ci: 1, b: [5257, 5220, 5235, 5230, 5225], a: [5243, 5193, 5225, 5220, 5223], tail: "two", alpha: 0.05, want: "t", hb: true },
+    gen: (R) => {
+      const tail = R.pick(["two", "two", "right", "left"]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), want = R.pick(["t", "t", "decision"]), target = R.pick([true, false]);
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, PC.length - 1), c = PC[ci], nn = R.int(5, 8), md = R.pick([-3, -2, -1, 0, 1, 2, 3, 4]), sdd = R.pick([1.5, 2, 3]), b = [], d = [];
+        for (let i = 0; i < nn; i++) { b.push(R.int(c.lo, c.hi)); d.push(Math.round(md + R.norm(0, sdd))); }
+        const p = { ci, b, a: b.map((v, i) => v - d[i]), tail, alpha, want }, q = pcalc(p);
+        if (!q) continue;
+        const tight = Math.min(...cutsOf(tail, q.tc).map((x) => Math.abs(q.t - x)));
+        if (q.rej === target && tight > 0.1 && Math.abs(q.t) > 0.15 && Math.abs(q.t - q.texact) <= 0.4 * Math.max(0.015, 0.005 * Math.abs(q.t)) && Math.abs(q.tp) <= 0.6 * Math.abs(q.t)) return p;
+        if (tries > 400) return p;
+      }
+    },
+    solve(p) {
+      const c = PC[p.ci], q = pcalc(p), { nn, d, S1, S2, q1, SS, dbar, ddp, sd, sdp, se, sep, t, df, a, tc, rej } = q, { tail, alpha, want } = p, dec = want === "decision", t2 = T.r(t, 2);
+      const lim = Math.max(4.5, Math.ceil(Math.abs(t) + 1)), unit = c.u ? "&nbsp;" + c.u : "", sq = (v) => (v < 0 ? `(${sg(v)})` : String(v));
+      const tbl = V.table({ head: [cap1(c.subj), "Before", "After", "d = before − after", "d²"], rows: d.map((dv, i) => [String(i + 1), String(p.b[i]), String(p.a[i]), sg(dv), String(dv * dv)]).concat([["Total", "", "", sg(S1), String(S2)]]), hi: [[nn, 3], [nn, 4]] });
+      return {
+        p, chk: { d, S1, S2, q1, SS, dbar, sd, se, t, texact: q.texact, df, a, tc, rej, tp: q.tp }, ans: dec ? (rej ? 0 : 1) : t, dp: 2, choices: dec ? DECIDE : undefined,
+        story: `<p>${nn} ${c.subj}s were measured twice, before and after ${c.ev}. Each ${c.subj} gives a pair of readings (${c.what}${c.u ? ", " + c.u : ""}).</p>${V.table({ head: [cap1(c.subj), "Before", "After"], rows: d.map((_, i) => [String(i + 1), String(p.b[i]), String(p.a[i])]) })}<p>You want to know whether the mean ${PWORD[tail]} after ${c.ev}, at α = ${alpha}.</p>`,
+        ask: dec ? "the conclusion of the test" : "the test statistic t", hint: dec ? "Reject H₀ or fail to reject H₀." : "Round to 2 decimals. Use d̄, s<sub>d</sub> and SE as rounded in the working (three significant figures).",
+        steps: [
+          [`The readings are paired, so work with one number per pair: d = before − after. ${TAILSAY[tail]} The null hypothesis says the mean difference is zero.`, `H₀: μ<sub>d</sub> = 0&nbsp;&nbsp; H₁: ${PH1[tail]}&nbsp;&nbsp; α = ${alpha}`, tbl],
+          [`The mean difference is the total of d divided by the number of pairs.`, `d̄ = Σd ÷ n = ${sg(S1)} ÷ ${nn} = ${n(dbar, ddp)}`],
+          [`The standard deviation of the differences, by the shortcut: square each d and total (done in the table), then subtract (Σd)² ÷ n.`, `(Σd)<sup>2</sup> ÷ n = ${sq(S1)}<sup>2</sup> ÷ ${nn} = ${n(q1, 2)}<br>SS = Σd² − (Σd)² ÷ n = ${S2} − ${n(q1, 2)} = ${n(SS, 2)}<br>s<sub>d</sub> = √[SS ÷ (n − 1)] = √(${n(SS, 2)} ÷ ${nn - 1}) = ${n(sd, sdp)}`],
+          [`The standard error of the mean difference, then t: how many standard errors d̄ lies from zero.`, `SE = s<sub>d</sub> ÷ √n = ${n(sd, sdp)} ÷ √${nn} = ${n(se, q.sep)}<br>t = d̄ ÷ SE = ${n(dbar, ddp)} ÷ ${n(se, q.sep)} = ${n(t2)}`],
+          [`Find the critical value in the t table. The test uses one set of ${nn} differences, so the degrees of freedom are n − 1 (not 2n − 2). The table is entered with the tail area ${tail === "two" ? "α ÷ 2 = " + a : "α = " + a}.`, `df = ${nn} − 1 = ${df}&nbsp;&nbsp; t<sub>${a}, ${df}</sub> = ${n(tc, 3)}&nbsp;&nbsp; rejection region: ${regionOf(tail, tc, "t")}`],
+          [rej ? `The statistic falls inside the rejection region. Reject H₀: at α = ${alpha} the mean ${PWORD[tail]} after ${c.ev}.` : `The statistic is not in the rejection region. Fail to reject H₀: at α = ${alpha} the data do not show that the mean ${PWORD[tail]} after ${c.ev}.`, `${cmpOf(tail, t, tc, "t")} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `d̄ = ${n(dbar, ddp)}${unit}, s<sub>d</sub> = ${n(sd, sdp)}, t = ${n(t2)} on ${df} df · critical ${tail === "two" ? "±" : tail === "left" ? "−" : ""}${n(tc, 3)} · ${rej ? "reject H₀" : "fail to reject H₀"}. Run (wrongly) as two independent samples, the same readings give a smaller t = ${n(q.tp)} on ${2 * nn - 2} df: the spread between ${c.subj}s hides the change, and pairing removes it.${p.hb ? " The handbook's CNC example works in mm: the same differences are d̄ = 0.0126 and s<sub>d</sub> = 0.00915, and t is the same 3.08 (unrounded 3.078), p = 0.037. The same readings as two independent samples give 1.23, the handbook's pooled result." : ""}`,
+        trap: `Use a paired test only when each reading in one set is tied to one reading in the other (the same part, person or unit). Then the test is a one-sample t on the n differences, with n − 1 df. Subtract in the same direction for every pair: here before − after, so a decrease is a positive d. A paired test can be one-tailed when H₁ names a direction.`,
+        draw(k) {
+          if (k < 2) return dumbbells(p, c, q, k);
+          if (k < 4) {
+            const m = S1 / nn, x0 = Math.floor(Math.min(0, ...d, m - sd) - 1), x1 = Math.ceil(Math.max(0, ...d, m + sd) + 1);
+            return V.dots({
+              vals: d, x0, x1, xticks: G.nice(x0, x1, 8), xf: sg, xlab: "d = before − after", mean: m, meanLabel: `d̄ = ${n(dbar, ddp)}`, meanRow: true, marks: [{ x: 0, label: "0: no change", c: K.ink }],
+              label: "The differences d, their mean and spread",
+              over: (f) => (k >= 3 ? V.hspan(f, m - sd, m + sd, f.T + 24, `± 1 SD of d = ${n(sd, sdp)}`, K.lim, 1.9, { h: true }) : ""),
+            });
+          }
+          return testPic({
+            pdf: (x) => st.tpdf(x, df), x0: -lim, x1: lim, xticks: TICKS(lim), xf: sg, xlab: "t (standard errors from zero)", label: `t curve with ${df} degrees of freedom, rejection regions and the test statistic`,
+            cuts: k >= 5 ? cutsOf(tail, tc).map((x) => ({ x, label: n(x, 3), a: x < 0 ? "end" : "start" })) : [], shade: k >= 5 ? shadeOf(tail, tc, lim) : [],
+            stat: t, statLabel: `t = ${n(t2)}`, verdict: k >= 6 ? VERD(rej) : null,
+          });
+        },
+      };
+    },
+  });
+
+  /* ---------- two-sample t test: pooled or Welch, from summary statistics ---------- */
+  const TCX = [
+    { what: "cycle time per order", u: "min", d: 1, mu: [38, 52, 64], s: [2.4, 3.1, 4.2] },
+    { what: "tensile strength of a weld", u: "MPa", d: 1, mu: [410, 450, 520], s: [6, 9, 12] },
+    { what: "fill volume of a bottle", u: "ml", d: 1, mu: [330, 500, 750], s: [1.5, 2.5, 4] },
+    { what: "time to resolve a ticket", u: "h", d: 1, mu: [6.5, 8.5, 11], s: [1.1, 1.6, 2.2] },
+    { what: "length of a machined part", u: "µm", d: 1, mu: [5233.4], s: [14.3] }, // the handbook's CNC example, in µm (only the worked example uses it)
+  ];
+  const tmcalc = (p) => {
+    const c = TCX[p.ci], { n1, n2, m1, m2, s1, s2, kind, tail } = p, diff = T.r(m1 - m2, c.d), a = TAILS[tail].area(p.alpha), r = { diff, a };
+    if (kind === "pooled") {
+      r.num = T.r((n1 - 1) * s1 * s1 + (n2 - 1) * s2 * s2, 2); r.den = n1 + n2 - 2;
+      [r.vp, r.vpd] = sigf(r.num / r.den, 4); [r.sp, r.spd] = sig3(Math.sqrt(r.vp));
+      [r.rf, r.rfd] = sig3(Math.sqrt(1 / n1 + 1 / n2)); [r.se, r.sed] = sig3(r.sp * r.rf);
+      r.df = r.den; r.dfi = r.df;
+      r.texact = (m1 - m2) / (Math.sqrt(r.num / r.den) * Math.sqrt(1 / n1 + 1 / n2));
+    } else {
+      [r.A, r.Ad] = sigf((s1 * s1) / n1, 4); [r.B, r.Bd] = sigf((s2 * s2) / n2, 4);
+      [r.vs, r.vsd] = sigf(r.A + r.B, 4); [r.se, r.sed] = sig3(Math.sqrt(r.vs));
+      r.dfraw = T.r((r.A + r.B) ** 2 / ((r.A * r.A) / (n1 - 1) + (r.B * r.B) / (n2 - 1)), 2); r.dfi = Math.floor(r.dfraw); r.df = r.dfi;
+      const A = (s1 * s1) / n1, B = (s2 * s2) / n2; r.dfx = (A + B) ** 2 / ((A * A) / (n1 - 1) + (B * B) / (n2 - 1)); r.texact = (m1 - m2) / Math.sqrt(A + B);
+    }
+    r.t = diff / r.se; r.tc = tc3(a, r.dfi); r.rej = reject(tail, r.t, r.tc);
+    return r;
+  };
+  // Phase 1 of the picture: the quantities in one ladder, to one scale, so the difference can be compared with its standard error.
+  const ladder = (p, c, q, k) => {
+    const { s1, s2, n1, n2 } = p, pooled = p.kind === "pooled", d = c.d, bar = (label, v, col, dp) => ({ label, v, c: col, text: n(v, dp) });
+    const given = [bar("s₁", s1, K.main, d), bar("s₂", s2, K.main, d), bar("|x̄₁ − x̄₂|", Math.abs(q.diff), K.ink, d)]; // the data, then what the steps add underneath
+    const rows = pooled ? given.concat([k >= 2 ? bar("pooled s", q.sp, K.lim, q.spd) : null, k >= 3 ? bar("SE of the difference", q.se, K.lim, q.sed) : null])
+      : given.concat([k >= 2 ? bar("s₁ ÷ √n₁", s1 / Math.sqrt(n1), K.soft, 2) : null, k >= 2 ? bar("s₂ ÷ √n₂", s2 / Math.sqrt(n2), K.soft, 2) : null, k >= 2 ? bar("SE of the difference", q.se, K.lim, q.sed) : null]);
+    const max = Math.max(s1, s2, Math.abs(q.diff)) * 1.12;
+    return V.hbars({ rows, max, L: 140, R: 56, label: "The spreads and the difference of the means, to one scale" });
+  };
+  const TMASK = { pooled: ["t", "t", "decision", "sp"], welch: ["t", "t", "decision", "df"] };
+  T.add({
+    id: "twomean", ch: 17, title: "Two-sample t test (pooled or Welch)", pg: "pp. 312–317",
+    skill: "Choose pooled or Welch from the variances, find the standard error of the difference, t and the degrees of freedom (Welch: round down), then decide.",
+    tab: "Tab both two-sample formulas side by side: pooled (s<sub>p</sub>, df = n₁ + n₂ − 2) and Welch (SE = √(s₁²/n₁ + s₂²/n₂), the long df formula, rounded down).",
+    ex: { ci: 4, kind: "pooled", n1: 5, n2: 5, m1: 5233.4, s1: 14.3, m2: 5220.8, s2: 17.9, tail: "two", alpha: 0.05, want: "t", hb: true },
+    gen: (R) => {
+      const kind = R.pick(["pooled", "welch"]), want = R.pick(TMASK[kind]), tail = R.pick(["two", "two", "right", "left"]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), target = R.pick([true, false]);
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, 3), c = TCX[ci], n1 = R.pick([6, 8, 10, 12, 15]), n2 = R.pick([6, 8, 10, 12, 15]), s1 = R.pick(c.s), m1 = R.pick(c.mu);
+        const s2 = +(s1 * (kind === "pooled" ? R.pick([0.8, 0.9, 1, 1.1, 1.25]) : R.pick([0.4, 0.5, 2, 2.5]))).toFixed(c.d);
+        const se0 = kind === "pooled" ? Math.sqrt(((n1 - 1) * s1 * s1 + (n2 - 1) * s2 * s2) / (n1 + n2 - 2)) * Math.sqrt(1 / n1 + 1 / n2) : Math.sqrt((s1 * s1) / n1 + (s2 * s2) / n2);
+        const m2 = T.r(m1 - R.pick([-3.2, -2.5, -1.9, -1.4, -0.8, 0.5, 1, 1.5, 2, 2.7, 3.4]) * se0, c.d), p = { ci, kind, n1, n2, m1, s1, m2, s2, tail, alpha, want }, q = tmcalc(p);
+        const tight = Math.min(...cutsOf(tail, q.tc).map((x) => Math.abs(q.t - x)));
+        let ok = q.rej === target && tight > 0.1 && Math.abs(q.t) > 0.15 && Math.abs(q.t - q.texact) <= 0.4 * Math.max(0.015, 0.005 * Math.abs(q.t)) && s2 > 0 && Math.abs(q.diff) > 0;
+        if (ok && kind === "welch") { const fr = q.dfraw - Math.floor(q.dfraw); ok = fr >= 0.08 && fr <= 0.92 && Math.floor(q.dfx) === q.dfi && q.dfi >= 5; }
+        if (ok || tries > 600) return p;
+      }
+    },
+    solve(p) {
+      const c = TCX[p.ci], q = tmcalc(p), { n1, n2, m1, m2, s1, s2, tail, alpha, want, kind } = p, pooled = kind === "pooled", d = c.d, { diff, a, t, tc, rej } = q, dec = want === "decision", t2 = T.r(t, 2);
+      const lim = Math.max(4.5, Math.ceil(Math.abs(t) + 1)), mean = (v) => n(v, d), unit = c.u ? "&nbsp;" + c.u : "", s12 = [s1, s2].map((v) => n(v, d));
+      const ans = want === "t" ? t : want === "sp" ? q.sp : want === "df" ? q.dfi : rej ? 0 : 1, dpA = want === "sp" ? q.spd : want === "df" ? 0 : 2;
+      const hyp = [`H₀: μ₁ = μ₂&nbsp;&nbsp; H₁: μ₁ ${tail === "two" ? "≠" : tail === "left" ? "&lt;" : "&gt;"} μ₂&nbsp;&nbsp; α = ${alpha}`];
+      const choose = pooled ? `The two sample variances are about equal (s₁ = ${s12[0]}, s₂ = ${s12[1]}), so the pooled test applies: it combines both samples into one estimate of the common σ.` : `The two sample standard deviations are far apart (s₁ = ${s12[0]}, s₂ = ${s12[1]}), so the variances cannot be pooled. Use the Welch test, which keeps them separate.`;
+      const s1sq = n(s1 * s1, 2), s2sq = n(s2 * s2, 2);
+      const steps = [[`${choose} ${TAILS[tail].word === "differs from" ? "“Differs” puts α in both tails." : tail === "left" ? "“Lower” puts all of α in the left tail." : "“Higher” puts all of α in the right tail."}`, hyp[0]]];
+      if (pooled) {
+        steps.push([`Pool the two variances, each weighted by its degrees of freedom (n − 1), and take the root.`, `s<sub>p</sub><sup>2</sup> = [(n₁ − 1)s₁² + (n₂ − 1)s₂²] ÷ (n₁ + n₂ − 2)<br>numerator = ${n1 - 1} × ${s1sq} + ${n2 - 1} × ${s2sq} = ${n(q.num, 2)}<br>s<sub>p</sub><sup>2</sup> = ${n(q.num, 2)} ÷ ${q.den} = ${n(q.vp, q.vpd)}<br>s<sub>p</sub> = √${n(q.vp, q.vpd)} = ${n(q.sp, q.spd)}`]);
+        steps.push([`The standard error of the difference between two means uses both sample sizes.`, `√(1/n₁ + 1/n₂) = √(1/${n1} + 1/${n2}) = ${n(q.rf, q.rfd)}<br>SE = s<sub>p</sub> × ${n(q.rf, q.rfd)} = ${n(q.sp, q.spd)} × ${n(q.rf, q.rfd)} = ${n(q.se, q.sed)}`]);
+        steps.push([`t counts how many standard errors the two sample means are apart.`, `x̄₁ − x̄₂ = ${mean(m1)} − ${mean(m2)} = ${n(diff, d)}<br>t = (x̄₁ − x̄₂) ÷ SE = ${n(diff, d)} ÷ ${n(q.se, q.sed)} = ${n(t2)}`]);
+        steps.push([`Pooling uses all ${n1 + n2} readings and estimates one σ, so df = n₁ + n₂ − 2. Look up the critical value with the tail area ${tail === "two" ? "α ÷ 2 = " + a : "α = " + a}.`, `df = ${n1} + ${n2} − 2 = ${q.df}&nbsp;&nbsp; t<sub>${a}, ${q.df}</sub> = ${n(tc, 3)}&nbsp;&nbsp; rejection region: ${regionOf(tail, tc, "t")}`]);
+      } else {
+        steps.push([`Each sample gets its own variance of the mean, s² ÷ n. Add them (the variances of two independent means add) and take the root.`, `s₁² ÷ n₁ = ${s1sq} ÷ ${n1} = ${n(q.A, q.Ad)}<br>s₂² ÷ n₂ = ${s2sq} ÷ ${n2} = ${n(q.B, q.Bd)}<br>a + b = ${n(q.A, q.Ad)} + ${n(q.B, q.Bd)} = ${n(q.vs, q.vsd)}<br>SE = √(a + b) = √${n(q.vs, q.vsd)} = ${n(q.se, q.sed)}`]);
+        steps.push([`t counts how many standard errors the two sample means are apart.`, `x̄₁ − x̄₂ = ${mean(m1)} − ${mean(m2)} = ${n(diff, d)}<br>t = (x̄₁ − x̄₂) ÷ SE = ${n(diff, d)} ÷ ${n(q.se, q.sed)} = ${n(t2)}`]);
+        steps.push([`Welch's degrees of freedom come from the two variances of the mean, a and b. The result is almost never a whole number: round it <b>down</b>, which gives the larger, more cautious critical value.`, `df = (a + b)² ÷ [a² ÷ (n₁ − 1) + b² ÷ (n₂ − 1)]<br>= (${n(q.A, q.Ad)} + ${n(q.B, q.Bd)})<sup>2</sup> ÷ (${n(q.A, q.Ad)}<sup>2</sup> ÷ ${n1 - 1} + ${n(q.B, q.Bd)}<sup>2</sup> ÷ ${n2 - 1}) = ${n(q.dfraw, 2)}<br>${n(q.dfraw, 2)} → ${q.dfi} (rounded down)`]);
+        steps.push([`Look up the critical value with ${q.dfi} degrees of freedom and the tail area ${tail === "two" ? "α ÷ 2 = " + a : "α = " + a}.`, `t<sub>${a}, ${q.dfi}</sub> = ${n(tc, 3)}&nbsp;&nbsp; rejection region: ${regionOf(tail, tc, "t")}`]);
+      }
+      steps.push([rej ? `The statistic falls inside the rejection region. Reject H₀: at α = ${alpha} the mean of population 1 ${TAILS[tail].word} the mean of population 2.` : `The statistic is not in the rejection region. Fail to reject H₀: at α = ${alpha} the data do not show that the mean of population 1 ${TAILS[tail].word} the mean of population 2.`, `${cmpOf(tail, t, tc, "t")} → ${rej ? "reject" : "fail to reject"} H₀`]);
+      const kt = pooled ? 4 : 3, kc = 5; // the steps that bring in t and the critical value
+      return {
+        p, chk: pooled ? { diff, num: q.num, den: q.den, vp: q.vp, sp: q.sp, rf: q.rf, se: q.se, t, texact: q.texact, df: q.df, a, tc, rej } : { diff, A: q.A, B: q.B, vs: q.vs, se: q.se, t, texact: q.texact, dfraw: q.dfraw, dfx: q.dfx, df: q.dfi, a, tc, rej },
+        ans, dp: dpA, tol: want === "df" ? 0.4 : undefined, choices: dec ? DECIDE : undefined,
+        story: `Two independent samples of the ${c.what} are taken. Sample 1: n₁ = ${n1}, x̄₁ = ${mean(m1)}${unit}, s₁ = ${s12[0]}${unit}. Sample 2: n₂ = ${n2}, x̄₂ = ${mean(m2)}${unit}, s₂ = ${s12[1]}${unit}. ${pooled ? "An F test shows the two variances can be treated as equal." : "An F test shows the two variances are clearly unequal."} You want to know whether the mean of population 1 ${TAILS[tail].word} the mean of population 2, at α = ${alpha}.`,
+        ask: want === "t" ? "the test statistic t" : want === "sp" ? "the pooled standard deviation s<sub>p</sub>" : want === "df" ? "the degrees of freedom to use with the t table" : "the conclusion of the test",
+        hint: want === "t" ? "Round to 2 decimals. Use the rounded values from the working (three significant figures)." : want === "sp" ? "Three significant figures." : want === "df" ? "A whole number." : "Reject H₀ or fail to reject H₀.", steps,
+        note: `${pooled ? `s<sub>p</sub> = ${n(q.sp, q.spd)}, ` : ""}SE = ${n(q.se, q.sed)}, t = ${n(t2)}, df ${q.dfi}${pooled ? "" : ` (from ${n(q.dfraw, 2)})`} · critical ${tail === "two" ? "±" : tail === "left" ? "−" : ""}${n(tc, 3)} · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook's CNC example works in mm (x̄₁ = 5.2334, s₁ = 0.0143, x̄₂ = 5.2208, s₂ = 0.0179; s<sub>p</sub> = 0.0162) and prints t = 1.23 on 8 df, p = 0.255. Here the rounded SE (10.2) gives 1.24; unrounded it is 1.23. Treated as paired, the same numbers give t = 3.08 and reject: pairing removes the part-to-part variation. Welch on these numbers gives df = 7.63, rounded down to 7 (critical 2.365); the handbook rounds up to 8, which is not the cautious choice." : ""}`,
+        trap: pooled ? `Pooling assumes equal variances: check with an F test first, and when in doubt use Welch. Pooled df = n₁ + n₂ − 2; Welch's df is smaller and not a whole number, so round it down. A p-value above α means fail to reject, not “the variances are equal”.`
+          : `Do not pool when the variances differ. Welch's df comes from a long formula and is rounded <b>down</b> (the handbook rounds 7.63 up to 8, which is not conservative). Welch's df is never larger than n₁ + n₂ − 2.`,
+        draw(k) {
+          if (k < kt) return ladder(p, c, q, k);
+          return testPic({
+            pdf: (x) => st.tpdf(x, q.dfi), x0: -lim, x1: lim, xticks: TICKS(lim), xf: sg, xlab: "t (standard errors between the sample means)", label: `t curve with ${q.dfi} degrees of freedom, rejection regions and the test statistic`,
+            cuts: k >= kc ? cutsOf(tail, tc).map((x) => ({ x, label: n(x, 3), a: x < 0 ? "end" : "start" })) : [], shade: k >= kc ? shadeOf(tail, tc, lim) : [],
+            stat: t, statLabel: `t = ${n(t2)}`, verdict: k >= 6 ? VERD(rej) : null,
+          });
+        },
+      };
+    },
+  });
+
+  /* ---------- F test for two variances ---------- */
+  const FCX = [
+    { what: "fill volume", u: "ml", d: 1, s: [1.5, 2, 2.5, 3, 4, 5], A: "the old filler", B: "the new filler" },
+    { what: "cycle time", u: "min", d: 1, s: [2.1, 2.8, 3.5, 4.2, 5.6], A: "day shift", B: "night shift" },
+    { what: "shaft diameter", u: "µm", d: 0, s: [6, 8, 10, 12, 15], A: "supplier A", B: "supplier B" },
+    { what: "seal strength", u: "N", d: 1, s: [1.2, 1.8, 2.4, 3.1, 4.5], A: "the old process", B: "the new process" },
+  ];
+  const fcalc = (p) => {
+    const { s1, s2, n1, n2, tail } = p, top1 = tail === "right" ? true : s1 >= s2, sT = top1 ? s1 : s2, sB = top1 ? s2 : s1, nT = top1 ? n1 : n2, nB = top1 ? n2 : n1;
+    const vT = T.r(sT * sT, 4), vB = T.r(sB * sB, 4), F = T.r(vT / vB, 2), a = tail === "two" ? T.r(p.alpha / 2, 4) : p.alpha, dfT = nT - 1, dfB = nB - 1, fc = T.r(st.finv(1 - a, dfT, dfB), 2);
+    return { top1, sT, sB, nT, nB, vT, vB, F, Fx: vT / vB, a, dfT, dfB, fc, rej: F > fc };
+  };
+  T.add({
+    id: "ftest", ch: 17, title: "F test for two variances", pg: "pp. 312–317",
+    skill: "Variance ratio with the larger variance on top, the two degrees of freedom, the critical F from the table, and the decision.",
+    tab: "Tab the F table for α = 0.05 and 0.025 and write “numerator df across, denominator df down; larger variance on top” beside it.",
+    ex: { ci: 3, n1: 8, s1: 1800, n2: 6, s2: 600, tail: "right", alpha: 0.05, want: "F", hb: true },
+    gen: (R) => {
+      const tail = R.pick(["right", "right", "two"]), alpha = R.pick([0.05, 0.05, 0.1, 0.01]), want = R.pick(["F", "F", "crit", "decision"]), target = R.pick([true, false]);
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, 3), c = FCX[ci], n1 = R.int(6, 16), n2 = R.int(6, 16), s1 = R.pick(c.s), ratio = R.pick([0.6, 0.8, 1.15, 1.4, 1.8, 2.5, 3.5, 5, 7, 10]);
+        const s2 = Math.max(c.d ? 0.5 : 2, +(s1 / Math.sqrt(ratio)).toFixed(c.d)), p = { ci, n1, s1, n2, s2, tail, alpha, want }, q = fcalc(p);
+        if (q.rej === target && Math.abs(q.F - q.fc) >= Math.max(0.15, 0.06 * q.fc) && Math.abs(q.F - q.Fx) <= 0.003 && q.vT !== q.vB && (tail === "two" || q.F >= 1 || !target)) return p;
+        if (tries > 600) return p;
+      }
+    },
+    solve(p) {
+      const c = FCX[p.ci], q = fcalc(p), { n1, n2, s1, s2, tail, alpha, want } = p, { F, fc, rej, a, dfT, dfB } = q, dec = want === "decision", d = c.d, unit = c.u ? "&nbsp;" + c.u : "";
+      const sx = (v) => n(v, p.hb ? 0 : d), vx = (v) => n(v, p.hb || d === 0 ? 0 : 2 * d), xmax = Math.max(F * 1.2, fc * 1.7, 4);
+      const ans = want === "F" ? F : want === "crit" ? fc : rej ? 0 : 1;
+      const nameT = p.hb ? "the before-aging sample" : q.top1 ? c.A : c.B;
+      const why = tail === "right" ? `H₁ says population 1 is more variable, so its variance goes on top and the test is right-tailed.` : `The test is two-sided, so put the larger sample variance on top (${nameT}); then only the upper tail is needed, with α ÷ 2 = ${a} in it.`;
+      return {
+        p, chk: { vT: q.vT, vB: q.vB, F, Fx: q.Fx, a, dfT, dfB, fc, rej, top1: q.top1 }, ans, dp: 2, choices: dec ? DECIDE : undefined,
+        story: p.hb ? `A food scientist measures pickle crispness. Before aging: s = ${n(s1, 0)} (n₁ = ${n1}). After one month: s = ${n(s2, 0)} (n₂ = ${n2}). You want to know whether the variance decreased with aging, at α = ${alpha}.`
+          : `${cap1(c.what)} is measured for ${c.A} (population 1: n₁ = ${n1}, s₁ = ${sx(s1)}${unit}) and for ${c.B} (population 2: n₂ = ${n2}, s₂ = ${sx(s2)}${unit}). You want to know whether ${tail === "right" ? `the variance for ${c.A} is larger than for ${c.B}` : "the two variances differ"}, at α = ${alpha}.`,
+        ask: want === "F" ? "the test statistic F" : want === "crit" ? "the critical value of F from the table" : "the conclusion of the test", hint: want === "F" ? "Round to 2 decimals." : want === "crit" ? "Two decimals, as the table prints it." : "Reject H₀ or fail to reject H₀.",
+        steps: [
+          [`${why} F compares two variances, so work with s², not s.`, `H₀: σ₁² = σ₂²&nbsp;&nbsp; H₁: σ₁² ${tail === "two" ? "≠" : "&gt;"} σ₂²&nbsp;&nbsp; α = ${alpha}${tail === "two" ? `<br>top: ${nameT} (s = ${sx(q.sT)})` : ""}`],
+          [`The degrees of freedom are n − 1 for each sample: the numerator's first, then the denominator's.`, `df<sub>top</sub> = ${q.nT} − 1 = ${dfT}&nbsp;&nbsp; df<sub>bottom</sub> = ${q.nB} − 1 = ${dfB}`],
+          [`F is the ratio of the two sample variances, larger on top.`, `F = s<sub>top</sub>² ÷ s<sub>bottom</sub>² = ${sx(q.sT)}<sup>2</sup> ÷ ${sx(q.sB)}<sup>2</sup> = ${vx(q.vT)} ÷ ${vx(q.vB)} = ${n(F)}`],
+          [`Find the critical value in the F table for the upper-tail area ${tail === "two" ? "α ÷ 2 = " + a : "α = " + a}, with ${dfT} across and ${dfB} down. Tables print it to two decimals.`, `F<sub>${a}; ${dfT}, ${dfB}</sub> = ${n(fc, 2)}&nbsp;&nbsp; rejection region: F &gt; ${n(fc, 2)}`],
+          [rej ? `F is beyond the critical value. Reject H₀: the variances differ${tail === "right" ? ", and population 1 is the more variable" : ""}.` : (F < 1 ? `F is below 1, and every critical F is above 1, so it cannot be in the rejection region. Fail to reject H₀.` : `F is not beyond the critical value. Fail to reject H₀: the data do not show a difference in variance.`), `F = ${n(F)} ${rej ? "&gt;" : "≤"} ${n(fc, 2)} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `F = ${n(F)} on (${dfT}, ${dfB}) df · critical ${n(fc, 2)} (exact ${n(st.finv(1 - a, dfT, dfB), 3)}) · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook's pickle example: 1,800² ÷ 600² = 9.0 &gt; F(0.05; 7, 5) = 4.88, so the variance fell with aging." : ""}`,
+        trap: `Put the larger variance on top, so the table's upper tail is all you need; with a two-sided test the table column is α ÷ 2 (0.025 for α = 0.05). The F test compares variances, not means, and it is sensitive to non-normal data. Numerator df goes across the table, denominator df down: swapping them gives a different critical value.`,
+        draw(k) {
+          if (k < 2) {
+            const hi = Math.max(q.vT, q.vB) * 1.12;
+            return V.hbars({ rows: [{ label: "s² (top)", v: q.vT, c: K.main, text: vx(q.vT) }, { label: "s² (bottom)", v: q.vB, c: K.soft, text: vx(q.vB) }], max: hi, L: 104, R: 90, label: "The two sample variances, to one scale" });
+          }
+          return testPic({
+            pdf: (x) => (x <= 0 ? 0 : st.fpdf(x, dfT, dfB)), x0: 0, x1: xmax, xticks: G.nice(0, xmax, 7), xf: (v) => String(v), xlab: `F curve, ${dfT} and ${dfB} degrees of freedom`, label: "F curve with the rejection region and the test statistic",
+            cuts: k >= 4 ? [{ x: fc, label: n(fc, 2), a: "start" }] : [], shade: k >= 4 ? [{ a: fc, b: xmax, c: K.bad, op: 0.5 }] : [],
+            stat: k >= 3 ? F : undefined, statLabel: `F = ${n(F)}`, verdict: k >= 5 ? VERD(rej) : null, hint: "If H₀ is true, F follows this curve", hintEnd: true, // the F curve peaks at the left, so the hint goes on the right
           });
         },
       };

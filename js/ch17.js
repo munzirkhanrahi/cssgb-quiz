@@ -58,7 +58,9 @@ G.chapter({
           ["Mean, σ known", "x̄ ± Z<sub>α/2</sub>·σ/√n", "$78.25 ± 1.96 × 37.50/√32 = $65.25 to $91.25"],
           ["Mean, σ unknown", "x̄ ± t<sub>α/2, n−1</sub>·s/√n", "n = 25: $78.25 ± 2.064 × 37.50/5 = $62.77 to $93.73"]
         ])}
+        ${G.w("tr-ztest")}
         ${G.w("tr-ttest1")}
+        ${G.w("tr-cimean")}
         ${G.w("meantest")}
         ${G.flag(`<p>The saw-blade example ends “declare that there is no change since the blade change” (p. 306). Failing to reject only means the data don't show a decrease at α = 0.10.</p>`)}`
     },
@@ -86,8 +88,11 @@ G.chapter({
           ["Paired t on the same numbers (before/after calibration)", "d̄ = 0.0126, s<sub>d</sub> = 0.00915, t = 3.08", "4", "0.037", "Reject"]
         ])}
         <p>Same numbers, opposite conclusions. Pairing removes the part-to-part variation that swamps the two-sample comparison, so the paired test is more sensitive — but it's only valid when the readings really are paired (the same parts before and after, pre- and post-training scores).</p>
+        ${G.w("tr-twomean")}
+        ${G.w("tr-pairedt")}
         ${G.flag(`<p>Three errors in this section. (1) The pooled example says “a paired t-test is used” but calculates the pooled two-sample test. (2) The Welch example rounds df 7.627 up to 8 “to increase the confidence level” — round <b>down</b>; fewer df gives the larger, conservative critical value (2.365), and the software output shows DF = 7. It then says “since the p-value &gt; 0.5, we conclude the parts… have equal variances” — the test is about means, and the threshold is 0.05. (3) “A paired test is always a two-tailed test” — paired tests can be one-tailed when H₁ is directional.</p>`)}
         <p><b>F-test for two variances.</b> Pickle crispness before aging: s = 1,800 (n 8); after one month: s = 600 (n 6). H₁: variance decreased, so the initial variance goes on top in a right-tailed test: F = 1,800² ÷ 600² = 9.0 &gt; F(0.05; 7, 5) = 4.88 → reject; aging improves consistency.</p>
+        ${G.w("tr-ftest")}
         ${G.trap(`<p>Test variances first (F) to choose pooled vs Welch. When in doubt, Welch is the safe choice. Put the larger variance in the numerator for a right-tailed F so you only need the upper-tail table.</p>`)}`
     },
     {

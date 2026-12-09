@@ -62,12 +62,12 @@
   V.svg = svg;
 
   // Curves: one or more density functions on a shared axis, with shaded regions and labelled marks.
-  // o: { x0, x1, pdf | curves:[{pdf, c, label}], shade:[{a, b, c, op}], marks:[{x, label, c, dash, row}], xticks, xf, over(f), H, label }
+  // o: { x0, x1, pdf | curves:[{pdf, c, label}], shade:[{a, b, c, op}], marks:[{x, label, c, dash, row, a, h, dy}], xticks, xf, over(f), H, label }
   V.dens = (o) => {
     const curves = o.curves || [{ pdf: o.pdf, c: K.main }], N = 200;
     let ymax = 0;
     const pts = curves.map((c) => { const p = []; for (let i = 0; i <= N; i++) { const x = o.x0 + (i / N) * (o.x1 - o.x0), y = c.pdf(x); p.push([x, y]); if (y > ymax) ymax = y; } return p; });
-    const f = G.frame({ W: 460, H: o.H || 236, L: o.L || 14, R: 14, T: o.marks && o.marks.some((m) => m.row) ? 42 : 30, B: o.B || 34, x0: o.x0, x1: o.x1, y0: 0, y1: ymax * 1.06, yticks: [], xticks: o.xticks, xf: o.xf, xlab: o.xlab, label: o.label || "Distribution", wide: false });
+    const f = G.frame({ W: 460, H: o.H || 236, L: o.L || 14, R: 14, T: o.T || (o.marks && o.marks.some((m) => m.row) ? 42 : 30), B: o.B || 34, x0: o.x0, x1: o.x1, y0: 0, y1: ymax * 1.06, yticks: [], xticks: o.xticks, xf: o.xf, xlab: o.xlab, label: o.label || "Distribution", wide: false });
     const path = (p) => p.map(([x, y], i) => `${i ? "L" : "M"}${p1(f.x(x))},${p1(f.y(y))}`).join("");
     let s = f.open + f.axes;
     (o.shade || []).forEach((sh) => {
@@ -80,9 +80,9 @@
     });
     pts.forEach((p, i) => { s += `<path d="${path(p)}" fill="none" stroke="${curves[i].c || K.main}" stroke-width="2.4"${curves[i].dash ? ' stroke-dasharray="6 4"' : ""}/>`; });
     (o.marks || []).forEach((m) => {
-      const x = f.x(m.x), y0 = 12 + (m.row || 0) * 13, half = m.label.replace(/<[^>]*>/g, "").length * 5.4; // about half the label's width at its largest phone size
+      const x = f.x(m.x), y0 = 12 + (m.row || 0) * 13 + (m.dy || 0), half = m.label.replace(/<[^>]*>/g, "").length * 5.4; // about half the label's width at its largest phone size
       const a = m.a || (x - half < 4 ? "start" : x + half > f.W - 4 ? "end" : "middle");
-      s += ln(x, y0 + 4, x, f.B, m.c || K.ink, m.w || 1.7, m.dash ? "5 4" : "") + tx(x, y0, m.label, { b: 1, c: m.c || K.ink, s: 12, a });
+      s += ln(x, y0 + 4, x, f.B, m.c || K.ink, m.w || 1.7, m.dash ? "5 4" : "") + tx(x, y0, m.label, { b: 1, c: m.c || K.ink, s: 12, a, h: m.h });
     });
     (o.labels || []).forEach((l) => { s += tx(f.x(l.x), f.y(l.y), l.t, { c: l.c || K.ink, s: l.s || 12, b: l.b, h: l.h, a: l.a }); });
     if (o.over) s += o.over(Object.assign(f, { xmax: o.x1 }));
@@ -95,9 +95,9 @@
   // A horizontal measuring bracket between two data values, drawn at pixel height y. f is the frame of the picture it sits on.
   V.hspan = (f, a, b, y, text, c = K.ink, w = 1.9, o = {}) => {
     const x1 = f.x(a), x2 = f.x(b), lo = Math.min(x1, x2), hi = Math.max(x1, x2);
-    if (o.side) return ln(lo, y, hi, y, c, w) + ln(lo, y - 5, lo, y + 5, c, w) + ln(hi, y - 5, hi, y + 5, c, w) + (text ? tx(hi + 9, y + 4, text, { c, b: 1, s: o.s || 12, a: "start" }) : ""); // short span: end ticks, label to the right
+    if (o.side) return ln(lo, y, hi, y, c, w) + ln(lo, y - 5, lo, y + 5, c, w) + ln(hi, y - 5, hi, y + 5, c, w) + (text ? tx(hi + 9, y + 4, text, { c, b: 1, s: o.s || 12, a: "start", h: o.h }) : ""); // short span: end ticks, label to the right
     return ln(lo, y, hi, y, c, w) + `<path d="M${p1(lo)},${y} l7,-4 v8 z M${p1(hi)},${y} l-7,4 v-8 z" fill="${c}"/>`
-      + (text ? tx(o.anchor === "start" ? lo + 2 : (lo + hi) / 2, y + (o.below ? 16 : -6), text, { c, b: 1, s: o.s || 12, a: o.anchor === "start" ? "start" : undefined }) : "");
+      + (text ? tx(o.anchor === "start" ? lo + 2 : (lo + hi) / 2, y + (o.below ? 16 : -6), text, { c, b: 1, s: o.s || 12, a: o.anchor === "start" ? "start" : undefined, h: o.h }) : "");
   };
 
   // Control chart whose centre line and limits appear only when given (so they can be revealed step by step).
