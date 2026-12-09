@@ -83,6 +83,10 @@ G.chapter({
         </div>
         <p class="small">When a lower limit comes out negative, there is no LCL. With varying sample sizes the handbook uses the average n; AIAG recommends recalculating limits for any sample more than 25% above or below it.</p>
         ${G.w("tr-xbarr")}
+        ${G.w("tr-pchart")}
+        ${G.w("tr-cuchart")}
+        ${G.w("tr-imr")}
+        ${G.w("tr-xbars")}
         ${G.w("limits")}
         ${G.w("constants")}
         ${G.flag(`<p>The median-chart example (p. 409) uses 1.880 as Ã₂ with three readings per sample. 1.880 is the n = 2 value; for n = 3, <b>Ã₂ = 1.187</b>. With X̃̄ = 7.125 and R̄ = .0036 the limits are about 7.129 and 7.121, not 7.132. The D₄ of 2.574 in the same example is correct for n = 3.</p>`)}

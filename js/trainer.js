@@ -101,15 +101,16 @@
   };
 
   // Control chart whose centre line and limits appear only when given (so they can be revealed step by step).
-  // o: { y, cl, ucl, lcl, y0, y1 (fixed so the axis never jumps), fmt, flag:[idx], xlab, ylab, label }
+  // o: { y, cl, ucl, lcl, y0, y1 (fixed so the axis never jumps), fmt, flag:[idx], xlab, ylab, label, first (number of the first point, default 1), yticks, RM (room for the limit labels), ulab/llab/clab (their names), lc (their colour), hide (axes and lines only) }
   V.chart = (o) => {
-    const k = o.y.length, fm = o.fmt || ((v) => G.sig(v, 4));
-    const f = G.frame({ W: 460, H: o.H || 236, L: 50, R: 78, T: 16, B: 42, x0: 0.5, x1: k + 0.5, y0: o.y0, y1: o.y1, xticks: o.y.map((_, i) => i + 1), xf: (v) => String(v), yf: o.yf || fm, xlab: o.xlab || "Subgroup", ylab: o.ylab, label: o.label || "Control chart", wide: false });
+    const k = o.y.length, s0 = o.first || 1, fm = o.fmt || ((v) => G.sig(v, 4));
+    const f = G.frame({ W: 460, H: o.H || 236, L: 50, R: o.RM || 78, T: 16, B: 42, x0: s0 - 0.5, x1: s0 + k - 0.5, y0: o.y0, y1: o.y1, xticks: o.y.map((_, i) => i + s0), xf: (v) => String(v), yf: o.yf || fm, yticks: o.yticks, xlab: o.xlab || "Subgroup", ylab: o.ylab, label: o.label || "Control chart", wide: false });
     const hl = (v, c, dash, lab) => (v === undefined || !isFinite(v) ? "" : ln(f.L, f.y(v), f.R, f.y(v), c, 1.9, dash) + tx(f.R + 5, f.y(v) + 4, `${lab} ${fm(v)}`, { a: "start", c, b: 1, s: 11 }));
+    const lc = o.lc || K.bad;
     const fl = new Set(o.flag || []);
-    let s = f.open + f.axes + hl(o.ucl, K.bad, "6 4", "UCL") + hl(o.lcl, K.bad, "6 4", "LCL") + hl(o.cl, K.ink, "", "CL");
-    s += `<polyline points="${o.y.map((v, i) => `${p1(f.x(i + 1))},${p1(f.y(v))}`).join(" ")}" fill="none" stroke="var(--ink-soft)" stroke-width="1.3"/>`;
-    s += o.y.map((v, i) => `<circle cx="${p1(f.x(i + 1))}" cy="${p1(f.y(v))}" r="${fl.has(i) ? 6 : 4.4}" fill="${fl.has(i) ? K.bad : K.main}" stroke="#fff" stroke-width="1.4"/>`).join("");
+    let s = f.open + f.axes + hl(o.ucl, lc, "6 4", o.ulab || "UCL") + hl(o.lcl, lc, "6 4", o.llab || "LCL") + hl(o.cl, K.ink, "", o.clab || "CL");
+    if (!o.hide) s += `<polyline points="${o.y.map((v, i) => `${p1(f.x(i + s0))},${p1(f.y(v))}`).join(" ")}" fill="none" stroke="var(--ink-soft)" stroke-width="1.3"/>`;
+    if (!o.hide) s += o.y.map((v, i) => `<circle cx="${p1(f.x(i + s0))}" cy="${p1(f.y(v))}" r="${fl.has(i) ? 6 : 4.4}" fill="${fl.has(i) ? K.bad : K.main}" stroke="#fff" stroke-width="1.4"/>`).join("");
     if (o.over) s += o.over(f);
     return s + f.close;
   };
@@ -370,9 +371,7 @@
   T.example = (id) => { const d = T.fam[id]; return d.solve(d.ex); };
 
   // On a narrow screen the whole 460-unit picture shrinks, and its smallest labels with it. Grow the labels so the smallest stays near 10.5 px.
-  T.fit = (host) => {
-    const svg = host && host.querySelector("svg.viz");
-    if (!svg) return;
+  const fitOne = (svg) => {
     const w = svg.getBoundingClientRect().width, k = w > 0 ? Math.min(1.35, Math.max(1, 10.5 / (11 * (w / 460)))) : 1;
     const W = svg.viewBox.baseVal.width, texts = [...svg.querySelectorAll("text")];
     texts.forEach((t) => { if (k > 1.02) t.style.fontSize = (parseFloat(t.getAttribute("font-size")) * k).toFixed(1) + "px"; else t.style.removeProperty("font-size"); });
@@ -385,6 +384,7 @@
       if (dx) t.setAttribute("x", (parseFloat(t.dataset.x0) + dx).toFixed(1));
     });
   };
+  T.fit = (host) => { if (host) host.querySelectorAll("svg.viz").forEach(fitOne); }; // a picture can hold several charts, each scaled on its own
   let fitTimer = 0;
   addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => document.querySelectorAll(".trn-vis").forEach(T.fit), 150); });
 
