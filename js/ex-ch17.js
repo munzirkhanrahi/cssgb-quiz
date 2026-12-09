@@ -471,4 +471,304 @@
       };
     },
   });
+
+  /* =================== Batch 2b-2: ANOVA and chi-square =================== */
+  const fcrit = (a, d1, d2) => T.r(st.finv(1 - a, d1, d2), 2); // the F table prints two decimals
+  const xcrit = (a, df) => T.r(st.chi2inv(1 - a, df), 3); // the chi-square table prints three
+  const x2 = (v) => n(v, 2);
+  const r1 = (v) => Math.round(v * 10) / 10;
+  // A right-tailed test picture (F or χ²): the curve, then the critical value, then the statistic.
+  // o: { pdf, xmax, xlab, label, k (steps shown), ks (step that shows the statistic), kc (the critical value), kv (the verdict), crit, cd (its decimals), stat, statLabel, rej }
+  const rightPic = (o) => testPic({
+    pdf: o.pdf, x0: 0, x1: o.xmax, xticks: G.nice(0, o.xmax, 7), xf: (v) => String(v), xlab: o.xlab, label: o.label,
+    cuts: o.k >= o.kc ? [{ x: o.crit, label: n(o.crit, o.cd), a: "start" }] : [], shade: o.k >= o.kc ? [{ a: o.crit, b: o.xmax, c: K.bad, op: 0.5 }] : [],
+    stat: o.k >= o.ks ? o.stat : undefined, statLabel: o.statLabel, verdict: o.k >= o.kv ? VERD(o.rej) : null,
+  });
+
+  /* ---------- one-way ANOVA: complete the table ---------- */
+  const ACX = [
+    { gs: "machines", one: "machine", what: "the mean hole diameter", per: "parts" },
+    { gs: "suppliers", one: "supplier", what: "the mean tensile strength", per: "samples" },
+    { gs: "shifts", one: "shift", what: "the mean number of units packed per hour", per: "hours" },
+    { gs: "training methods", one: "training method", what: "the mean quiz score", per: "trainees" },
+    { gs: "oven temperatures", one: "oven temperature", what: "the mean moisture content", per: "castings" },
+  ];
+  const acalc = (p) => {
+    const { k, nn, ssb, ssw, alpha } = p, N = k * nn, dfB = k - 1, dfW = N - k, [msb, mbd] = sigf(ssb / dfB, 4), [msw, mwd] = sigf(ssw / dfW, 4), F = T.r(msb / msw, 2), fc = fcrit(alpha, dfB, dfW);
+    return { N, dfB, dfW, dfT: N - 1, sst: T.r(ssb + ssw, 2), msb, mbd, msw, mwd, F, Fx: ssb / dfB / (ssw / dfW), fc, rej: F > fc };
+  };
+  T.add({
+    id: "anovatab", ch: 17, title: "ANOVA: complete the table", pg: "pp. 317–323",
+    skill: "Sums of squares that add up, degrees of freedom, mean squares, the F ratio, the critical F from the table, and the decision.",
+    tab: "Tab the F tables for α = 0.05 and 0.01 and copy the ANOVA layout beside them: SS, df, MS and F for between, within and total.",
+    ex: { ci: 4, k: 3, nn: 4, ssb: 17.69, ssw: 3.34, given: "bw", alpha: 0.05, want: "F", hb: true },
+    gen: (R) => {
+      const alpha = R.pick([0.05, 0.05, 0.05, 0.01]), target = R.pick([true, false]), given = R.pick(["bw", "bw", "tw", "tb"]);
+      let want = R.pick(["F", "F", "crit", "decision", "decision", "miss"]);
+      if (want === "miss" && given === "bw") want = "F"; // with both parts given there is nothing missing but the total
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, ACX.length - 1), k = R.pick([3, 3, 4, 4, 5]), nn = R.pick([4, 5, 6, 8]), dfB = k - 1, dfW = k * nn - k, fc = fcrit(alpha, dfB, dfW);
+        const msw = R.pick([2.4, 3.6, 5.2, 7.5, 11.4, 16.8]), F0 = fc * (target ? R.pick([1.3, 1.6, 2.1, 2.8, 3.6]) : R.pick([0.2, 0.4, 0.6, 0.8]));
+        const p = { ci, k, nn, ssb: T.r(F0 * msw * dfB, 2), ssw: T.r(msw * dfW, 2), given, alpha, want }, q = acalc(p);
+        if (q.rej === target && Math.abs(q.F - q.fc) >= Math.max(0.15, 0.06 * q.fc) && Math.abs(q.F - q.Fx) <= 0.4 * Math.max(0.015, 0.005 * q.F) && p.ssb > 0) return p; // not a close call, and the rounded mean squares do not move F
+        if (tries > 400) return p;
+      }
+    },
+    solve(p) {
+      const c = ACX[p.ci], { k, nn, ssb, ssw, given, alpha, want } = p, q = acalc(p), { N, dfB, dfW, dfT, sst, msb, mbd, msw, mwd, F, fc, rej } = q, dec = want === "decision", xmax = Math.max(F * 1.2, fc * 1.7, 4);
+      const miss = given === "tw" ? ssb : given === "tb" ? ssw : sst, missName = given === "tw" ? "between-groups sum of squares, SS<sub>B</sub>" : given === "tb" ? "within-groups sum of squares, SS<sub>W</sub>" : "total sum of squares, SS<sub>T</sub>";
+      const lead = p.hb ? `Polyurethane castings are poured at three temperatures (240, 220 and 200 °F), four batches at each (N = ${N}); the response is the moisture content (% H₂O).` : `A one-way ANOVA compares ${c.what} across ${k} ${c.gs}, with ${nn} ${c.per} from each (N = ${N}).`;
+      const known = given === "bw" ? `The sums of squares are ${x2(ssb)} between groups and ${x2(ssw)} within groups.` : given === "tw" ? `The total sum of squares is ${x2(sst)} and the within-groups sum of squares is ${x2(ssw)}.` : `The total sum of squares is ${x2(sst)} and the between-groups sum of squares is ${x2(ssb)}.`;
+      const fill = given === "bw" ? [`The total variation is the between-groups variation plus the within-groups variation, so the sums of squares add up. Fill in the total.`, `SS<sub>T</sub> = SS<sub>B</sub> + SS<sub>W</sub> = ${x2(ssb)} + ${x2(ssw)} = ${x2(sst)}`]
+        : given === "tw" ? [`The sums of squares add up (total = between + within), so the between-groups part is what is left of the total after the within part is taken out.`, `SS<sub>B</sub> = SS<sub>T</sub> − SS<sub>W</sub> = ${x2(sst)} − ${x2(ssw)} = ${x2(ssb)}`]
+          : [`The sums of squares add up (total = between + within), so the within-groups part is what is left of the total after the between part is taken out.`, `SS<sub>W</sub> = SS<sub>T</sub> − SS<sub>B</sub> = ${x2(sst)} − ${x2(ssb)} = ${x2(ssw)}`];
+      return {
+        p, chk: { N, dfB, dfW, dfT, sst, msb, msw, F, Fx: q.Fx, fc, rej, miss }, ans: { F, crit: fc, decision: rej ? 0 : 1, miss }[want], dp: 2, choices: dec ? DECIDE : undefined,
+        story: `${lead} ${known} Complete the ANOVA table and test, at α = ${alpha}, ${p.hb ? "whether temperature changes the mean moisture content" : `whether the ${c.gs} all have the same mean`}.`,
+        ask: { F: "the test statistic F", crit: "the critical value of F from the table", decision: "the conclusion of the test", miss: `the ${missName}` }[want],
+        hint: { F: "Round to 2 decimals. Use the mean squares as rounded in the working (four significant figures).", crit: "Two decimals, as the table prints it.", decision: "Reject H₀ or fail to reject H₀.", miss: "Two decimals." }[want],
+        steps: [
+          [`The null hypothesis says every group has the same mean; the alternative says at least one differs. ANOVA is always right-tailed: only a large F is evidence against H₀.`, `H₀: all ${k} means are equal&nbsp;&nbsp; H₁: at least one mean differs&nbsp;&nbsp; α = ${alpha}`],
+          fill,
+          [`Degrees of freedom: groups − 1 between, N − groups within, N − 1 in total (they add up). A mean square is a sum of squares divided by its own df.`, `df<sub>B</sub> = ${k} − 1 = ${dfB}&nbsp;&nbsp; df<sub>W</sub> = ${N} − ${k} = ${dfW}&nbsp;&nbsp; df<sub>T</sub> = ${N} − 1 = ${dfT}<br>MS<sub>B</sub> = ${x2(ssb)} ÷ ${dfB} = ${n(msb, mbd)}&nbsp;&nbsp; MS<sub>W</sub> = ${x2(ssw)} ÷ ${dfW} = ${n(msw, mwd)}`],
+          [`F is the between-groups mean square over the within-groups (error) mean square.`, `F = MS<sub>B</sub> ÷ MS<sub>W</sub> = ${n(msb, mbd)} ÷ ${n(msw, mwd)} = ${n(F)}`],
+          [`Find the critical value in the F table: ${dfB} across (between), ${dfW} down (within), upper-tail area α = ${alpha}. Tables print it to two decimals.`, `F<sub>${alpha}; ${dfB}, ${dfW}</sub> = ${x2(fc)}&nbsp;&nbsp; rejection region: F &gt; ${x2(fc)}`],
+          [rej ? `F is beyond the critical value. Reject H₀: at α = ${alpha} the ${c.gs} do not all have the same mean. ANOVA does not say which ones differ.` : (F < 1 ? `F is below 1: the groups differ less than the scatter inside a group, so there is nothing to reject. Fail to reject H₀.` : `F is not beyond the critical value. Fail to reject H₀: the data do not show that the ${c.gs} differ.`), `F = ${n(F)} ${rej ? "&gt;" : "≤"} ${x2(fc)} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `F = ${n(F)} on (${dfB}, ${dfW}) df · critical ${x2(fc)} (exact ${n(st.finv(1 - alpha, dfB, dfW), 3)}) · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook prints F = 23.8. Its table shows 23.92 because it divides the rounded mean squares 8.85 ÷ 0.37; unrounded, software gives 23.81 (23.83 here comes from the rounded sums of squares). Critical F(0.05; 2, 9) = 4.26." : ""}`,
+        trap: `The F table needs both df: between across, within down. Swapping them gives a different critical value. MS = SS ÷ df; dividing by the sample size or by the number of groups is the usual slip. A significant F says at least one mean differs, not which one.`,
+        draw(k) {
+          const Q = "?", sB = given !== "tw" || k >= 2 ? x2(ssb) : Q, sW = given !== "tb" || k >= 2 ? x2(ssw) : Q, sT = given !== "bw" || k >= 2 ? x2(sst) : Q;
+          const hi = k === 2 ? [[given === "tw" ? 0 : given === "tb" ? 1 : 2, 1]] : k === 3 ? [[0, 2], [1, 2], [2, 2], [0, 3], [1, 3]] : k === 4 ? [[0, 4]] : [];
+          const tab = V.table({ head: ["Source", "SS", "df", "MS", "F"], rows: [["Between groups", sB, k >= 3 ? dfB : Q, k >= 3 ? n(msb, mbd) : Q, k >= 4 ? n(F) : Q], ["Within groups", sW, k >= 3 ? dfW : Q, k >= 3 ? n(msw, mwd) : Q, ""], ["Total", sT, k >= 3 ? dfT : Q, "", ""]], hi, cap: hi.length ? "Amber: the cells the latest step filled in." : k < 2 ? "? marks what is still to be found." : "" });
+          return tab + (k >= 4 ? rightPic({ pdf: (x) => (x <= 0 ? 0 : st.fpdf(x, dfB, dfW)), xmax, xlab: `F curve if H₀ is true: ${dfB} and ${dfW} degrees of freedom`, label: "F curve with the rejection region and the test statistic", k, ks: 4, kc: 5, kv: 6, crit: fc, cd: 2, stat: F, statLabel: `F = ${n(F)}`, rej }) : "");
+        },
+      };
+    },
+  });
+
+  /* ---------- one-way ANOVA from the data ---------- */
+  const AFC = [
+    { gs: "machines", resp: "defects per 1,000 units", lo: 20 },
+    { gs: "training methods", resp: "quiz score (points)", lo: 55 },
+    { gs: "shifts", resp: "units packed per hour", lo: 40 },
+    { gs: "suppliers", resp: "pull-off force (N)", lo: 90 },
+  ];
+  const AL = ["A", "B", "C", "D"];
+  // The groups are whole numbers with 4 or 5 readings each, so every total and every ΣT² ÷ n is exact; only C = T² ÷ N needs rounding (two decimals).
+  const afcalc = (p) => {
+    const { y, alpha } = p, kk = y.length, nn = y[0].length, N = kk * nn, Ti = y.map(sum), Tt = sum(Ti), Qg = y.map((g) => sum(g.map((v) => v * v))), Sy2 = sum(Qg), ST2 = sum(Ti.map((t) => t * t));
+    const C = T.r((Tt * Tt) / N, 2), SST = T.r(Sy2 - C, 2), BN = T.r(ST2 / nn, 2), SSB = T.r(BN - C, 2), SSW = T.r(SST - SSB, 2), dfB = kk - 1, dfW = N - kk;
+    const [msb, mbd] = sigf(SSB / dfB, 4), [msw, mwd] = sigf(SSW / dfW, 4), F = T.r(msb / msw, 2), fc = fcrit(alpha, dfB, dfW);
+    return { kk, nn, N, Ti, Tt, Qg, Sy2, ST2, C, SST, BN, SSB, SSW, dfB, dfW, msb, mbd, msw, mwd, F, Fx: ((ST2 / nn - (Tt * Tt) / N) / dfB) / ((Sy2 - ST2 / nn) / dfW), fc, rej: F > fc, means: Ti.map((t) => t / nn), grand: Tt / N };
+  };
+  // The readings of each group as dots, then the three kinds of distance that the sums of squares add up: grey (to the grand mean), amber (group mean to grand mean), blue (to the group mean).
+  const stripPic = (c, p, q, k) => {
+    const y = p.y, kk = q.kk, all = y.flat(), lo = Math.min(...all), hi = Math.max(...all), pad = Math.max(3, (hi - lo) * 0.16), y0 = lo - pad, y1 = hi + pad;
+    const cap = k < 3 ? "each dot is one reading" : k === 3 ? "Grey: each reading to the grand mean (SS total)" : k === 4 ? "Amber: each group mean to the grand mean (SS between)" : "Blue: each reading to its group mean (SS within)";
+    const f = G.frame({ W: 460, H: 276, L: 46, R: 22, T: 44, B: 58, x0: 0, x1: kk, y0, y1, xticks: [], yticks: G.nice(y0, y1, 5), yf: (v) => String(v), ylab: c.resp, xlab: cap, label: "Readings for each group, with the group means and the grand mean", wide: false });
+    const cx = (i) => f.x(i + 0.5), py = (v) => f.y(v), gy = py(q.grand);
+    const lab = (i) => { const my = py(q.means[i]); return (Math.abs(my - gy) < 10 ? (my <= gy ? gy - 10 : gy + 10) : my) + 4; }; // a mean label never sits on the grand-mean line
+    const px = (i, j) => { const v = y[i][j], same = y[i].reduce((a, w, jj) => (w === v ? a.concat(jj) : a), []); return cx(i) + (same.indexOf(j) - (same.length - 1) / 2) * 11; }; // equal readings sit side by side
+    let s = f.open + f.axes;
+    if (k >= 3 && k <= 4) s += `<g${k === 4 ? ' opacity=".3"' : ""}>` + y.map((g, i) => g.map((v, j) => V.ln(px(i, j), py(v), px(i, j), gy, K.soft, 1.8)).join("")).join("") + "</g>";
+    if (k >= 4) s += y.map((g, i) => V.ln(cx(i) + 20, py(q.means[i]), cx(i) + 20, gy, K.lim, 3.4)).join("");
+    if (k >= 5) s += y.map((g, i) => g.map((v, j) => V.ln(px(i, j), py(v), px(i, j), py(q.means[i]), K.main, 2)).join("")).join("");
+    if (k >= 1) {
+      s += V.ln(f.L, gy, f.R, gy, K.ink, 1.6, "6 4") + y.map((g, i) => V.ln(cx(i) - 28, py(q.means[i]), cx(i) + 28, py(q.means[i]), K.lim, 3.4) + V.tx(cx(i) + 32, lab(i), x2(q.means[i]), { a: "start", s: 11, b: 1, c: K.lim, h: true })).join("");
+      s += V.ln(f.R - 22, 12, f.R, 12, K.lim, 3.4) + V.tx(f.R - 28, 16, "group mean", { a: "end", s: 11.5, b: 1 }) + V.ln(f.R - 22, 27, f.R, 27, K.ink, 1.6, "6 4") + V.tx(f.R - 28, 31, `grand mean ${x2(q.grand)}`, { a: "end", s: 11.5, b: 1 });
+    }
+    y.forEach((g, i) => { g.forEach((v, j) => { s += `<circle cx="${r1(px(i, j))}" cy="${r1(py(v))}" r="4.6" fill="${K.main}" stroke="#fff" stroke-width="1.3"/>`; }); s += V.tx(cx(i), f.B + 17, AL[i], { b: 1, s: 12.5 }); });
+    return s + f.close;
+  };
+  T.add({
+    id: "anovaf", ch: 17, title: "One-way ANOVA from the data", pg: "pp. 317–323",
+    skill: "The correction factor, the three sums of squares by the shortcut formulas, the mean squares, F, and the decision.",
+    tab: "Tab the shortcut formulas together: C = T² ÷ N, SS<sub>T</sub> = Σy² − C, SS<sub>B</sub> = ΣT<sub>i</sub>² ÷ n − C, SS<sub>W</sub> = SS<sub>T</sub> − SS<sub>B</sub>. Add the F table with “between across, within down”.",
+    ex: { ci: 0, y: [[12, 15, 14, 13], [18, 20, 17, 21], [14, 16, 15, 17]], alpha: 0.05, want: "F" },
+    gen: (R) => {
+      const target = R.pick([true, false]), alpha = R.pick([0.05, 0.05, 0.05, 0.01]), want = R.pick(["F", "F", "F", "decision", "decision", "ssb", "ssw"]);
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, AFC.length - 1), c = AFC[ci], kk = R.pick([3, 3, 4]), nn = R.pick([4, 5]), sd = R.pick([2, 3, 4]), gap = target ? R.pick([4, 5, 6, 8]) : R.pick([0, 1, 2]);
+        const lev = R.shuffle(Array.from({ length: kk }, (_, i) => i)), base = c.lo + R.int(0, 12);
+        const y = lev.map((l) => Array.from({ length: nn }, () => base + l * gap + R.int(-sd, sd)));
+        const p = { ci, y, alpha, want }, q = afcalc(p);
+        if (q.rej === target && q.SSB > 0 && q.SSW > 0 && Math.abs(q.F - q.fc) >= Math.max(0.3, 0.08 * q.fc) && Math.abs(q.F - q.Fx) <= 0.4 * Math.max(0.015, 0.005 * q.F)) return p;
+        if (tries > 600) return p;
+      }
+    },
+    solve(p) {
+      const c = AFC[p.ci], { y, alpha, want } = p, q = afcalc(p), { kk, nn, N, Ti, Tt, Qg, Sy2, ST2, C, SST, BN, SSB, SSW, dfB, dfW, msb, mbd, msw, mwd, F, fc, rej } = q, dec = want === "decision";
+      const xmax = Math.max(F * 1.2, fc * 1.7, 4), names = AL.slice(0, kk), mu = names.map((g) => `μ<sub>${g}</sub>`).join(" = ");
+      const head = (extra) => ["Group", ...y[0].map((_, j) => `y<sub>${j + 1}</sub>`), ...extra];
+      const tbl = V.table({ head: head(["T<sub>i</sub>", "mean", "Σy²"]), rows: y.map((g, i) => [names[i], ...g.map(String), String(Ti[i]), x2(Ti[i] / nn), n(Qg[i], 0)]) });
+      return {
+        p, chk: { kk, nn, N, Ti, Tt, Qg, Sy2, ST2, C, SST, BN, SSB, SSW, dfB, dfW, msb, msw, F, Fx: q.Fx, fc, rej }, ans: { F, decision: rej ? 0 : 1, ssb: SSB, ssw: SSW }[want], dp: 2, choices: dec ? DECIDE : undefined,
+        story: `<p>A plant compares ${kk} ${c.gs} (${names.join(", ")}), with ${nn} readings from each; the response is ${c.resp}. Use a one-way ANOVA, at α = ${alpha}, to decide whether the ${c.gs} all have the same mean.</p>${V.table({ head: head([]), rows: y.map((g, i) => [names[i], ...g.map(String)]) })}`,
+        ask: { F: "the test statistic F", decision: "the conclusion of the test", ssb: "the between-groups sum of squares, SS<sub>B</sub>", ssw: "the within-groups sum of squares, SS<sub>W</sub>" }[want],
+        hint: { F: "Round to 2 decimals. Use the mean squares as rounded in the working (four significant figures).", decision: "Reject H₀ or fail to reject H₀.", ssb: "Two decimals.", ssw: "Two decimals." }[want],
+        steps: [
+          [`The null hypothesis says every group has the same mean; the alternative says at least one differs. First add up each group and its squared readings.`, `H₀: ${mu}&nbsp;&nbsp; H₁: at least one mean differs&nbsp;&nbsp; α = ${alpha}`, tbl],
+          [`The correction factor C is the grand total squared over N. It is the baseline that the sums of squares are measured from.`, `T = ${Ti.join(" + ")} = ${Tt}<br>C = T² ÷ N = ${Tt}² ÷ ${N} = ${n(Tt * Tt, 0)} ÷ ${N} = ${x2(C)}`],
+          [`Total variation: add the squares of every reading, then subtract C.`, `Σy² = ${Qg.map((v) => n(v, 0)).join(" + ")} = ${n(Sy2, 0)}<br>SS<sub>T</sub> = Σy² − C = ${n(Sy2, 0)} − ${x2(C)} = ${x2(SST)}`],
+          [`Between-groups variation: square each group total, add them, divide by the readings per group, then subtract C.`, `ΣT<sub>i</sub>² = ${Ti.map((t) => n(t * t, 0)).join(" + ")} = ${n(ST2, 0)}<br>SS<sub>B</sub> = ΣT<sub>i</sub>² ÷ n − C = ${n(ST2, 0)} ÷ ${nn} − ${x2(C)} = ${x2(BN)} − ${x2(C)} = ${x2(SSB)}`],
+          [`Within-groups variation is what the total has left after the between part is taken out.`, `SS<sub>W</sub> = SS<sub>T</sub> − SS<sub>B</sub> = ${x2(SST)} − ${x2(SSB)} = ${x2(SSW)}`],
+          [`Degrees of freedom are groups − 1 between and N − groups within. Each mean square is a sum of squares over its df, and F is their ratio.`, `df<sub>B</sub> = ${kk} − 1 = ${dfB}&nbsp;&nbsp; df<sub>W</sub> = ${N} − ${kk} = ${dfW}<br>MS<sub>B</sub> = ${x2(SSB)} ÷ ${dfB} = ${n(msb, mbd)}&nbsp;&nbsp; MS<sub>W</sub> = ${x2(SSW)} ÷ ${dfW} = ${n(msw, mwd)}<br>F = MS<sub>B</sub> ÷ MS<sub>W</sub> = ${n(msb, mbd)} ÷ ${n(msw, mwd)} = ${n(F)}`],
+          [rej ? `The critical value comes from the F table (${dfB} across, ${dfW} down, upper-tail area ${alpha}). F is beyond it, so reject H₀: the ${c.gs} do not all have the same mean. ANOVA does not say which ones differ.` : (F < 1 ? `The critical value comes from the F table (${dfB} across, ${dfW} down, upper-tail area ${alpha}). F is below 1: the groups differ less than the scatter inside a group. Fail to reject H₀.` : `The critical value comes from the F table (${dfB} across, ${dfW} down, upper-tail area ${alpha}). F is not beyond it, so fail to reject H₀: the data do not show that the ${c.gs} differ.`), `F<sub>${alpha}; ${dfB}, ${dfW}</sub> = ${x2(fc)}<br>F = ${n(F)} ${rej ? "&gt;" : "≤"} ${x2(fc)} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `F = ${n(F)} on (${dfB}, ${dfW}) df · critical ${x2(fc)} (exact ${n(st.finv(1 - alpha, dfB, dfW), 3)}) · ${rej ? "reject H₀" : "fail to reject H₀"}. Check: SS<sub>B</sub> + SS<sub>W</sub> = ${x2(SSB)} + ${x2(SSW)} = ${x2(SST)} = SS<sub>T</sub>.`,
+        trap: `SS<sub>W</sub> is found by subtraction, so one slip in C, Σy² or ΣT<sub>i</sub>² moves it: always check that SS<sub>B</sub> + SS<sub>W</sub> = SS<sub>T</sub>. Divide ΣT<sub>i</sub>² by the readings per group (n), not by N. A significant F says at least one mean differs, not which one.`,
+        draw(k) {
+          return k < 6 ? stripPic(c, p, q, k) : rightPic({ pdf: (x) => (x <= 0 ? 0 : st.fpdf(x, dfB, dfW)), xmax, xlab: `F curve if H₀ is true: ${dfB} and ${dfW} degrees of freedom`, label: "F curve with the rejection region and the test statistic", k, ks: 6, kc: 7, kv: 7, crit: fc, cd: 2, stat: F, statLabel: `F = ${n(F)}`, rej });
+        },
+      };
+    },
+  });
+
+  /* ---------- chi-square goodness of fit ---------- */
+  const GFC = [
+    { lead: "A factory classifies each rejected door by its main defect. Historically the mix is", names: ["Paint run", "Blister", "Decal crooked", "Door cracked"], pp: [0.16, 0.28, 0.42, 0.14], tail: "this week's rejects" },
+    { lead: "A help desk logs the reason for every call. Last year's mix of reasons was", names: ["Billing", "Delivery", "Quality", "Other"], pp: [0.35, 0.3, 0.2, 0.15], tail: "this year's calls" },
+    { lead: "A returns centre records why items come back. The usual mix is", names: ["Damaged", "Wrong item", "Late", "No reason"], pp: [0.4, 0.25, 0.2, 0.15], tail: "this month's returns" },
+    { lead: "A plant manager believes defects are equally likely on every weekday:", names: ["Mon", "Tue", "Wed", "Thu", "Fri"], pp: [0.2, 0.2, 0.2, 0.2, 0.2], tail: "the defects logged last month" },
+    { lead: "Damage reports on a pallet are expected to be located as follows:", names: ["Top", "Side", "Bottom"], pp: [0.5, 0.3, 0.2], tail: "a new batch of reports" },
+    { lead: "A survey has always rated service this way:", names: ["Excellent", "Good", "Fair", "Poor"], pp: [0.3, 0.4, 0.2, 0.1], tail: "this quarter's survey" },
+  ];
+  const gcalc = (p) => {
+    const c = GFC[p.ci], O = p.O, nn = sum(O), kk = O.length, E = c.pp.map((q) => T.r(nn * q, 2)), cs = O.map((o, i) => T.r(((o - E[i]) * (o - E[i])) / E[i], 3)), chi = T.r(sum(cs), 2);
+    const chx = sum(O.map((o, i) => ((o - nn * c.pp[i]) * (o - nn * c.pp[i])) / (nn * c.pp[i]))), df = kk - 1, fc = xcrit(p.alpha, df);
+    return { nn, kk, E, cs, chi, chx, df, fc, rej: chi > fc };
+  };
+  const pct = (q) => `${n(q * 100, 0)}%`;
+  // Observed bars with the expected count marked on each, then how much each category adds to χ².
+  const gofPic = (c, p, q, k) => {
+    const O = p.O, kk = O.length, ymax = Math.max(...O, ...q.E) * 1.16;
+    const f = G.frame({ W: 460, H: 262, L: 46, R: 18, T: 34, B: 76, x0: 0, x1: kk, y0: 0, y1: ymax, xticks: [], yticks: G.nice(0, ymax, 4), yf: (v) => String(v), label: "Observed counts against the expected counts", wide: false });
+    const bw = (f.R - f.L) / kk;
+    let s = f.open + f.axes;
+    O.forEach((o, i) => {
+      const cx = f.L + (i + 0.5) * bw, w = bw * 0.46;
+      s += `<rect x="${r1(cx - w / 2)}" y="${r1(f.y(o))}" width="${r1(w)}" height="${r1(f.B - f.y(o))}" rx="2" fill="${K.main}"/>`;
+      if (k >= 2) s += V.ln(cx - bw * 0.36, f.y(q.E[i]), cx + bw * 0.36, f.y(q.E[i]), K.lim, 3.6);
+      s += V.tx(cx, f.B + 15, c.names[i], { s: 10.5, t: 1 }) + V.tx(cx, f.B + 30, `O = ${o}`, { s: 10.5, b: 1, c: K.main }) + (k >= 2 ? V.tx(cx, f.B + 45, `E = ${x2(q.E[i])}`, { s: 10.5, b: 1, c: K.lim }) : "");
+    });
+    s += `<rect x="${f.L}" y="8" width="12" height="12" rx="2" fill="${K.main}"/>` + V.tx(f.L + 17, 18, "observed O", { a: "start", s: 11.5, b: 1 });
+    if (k >= 2) s += V.ln(f.R - 22, 14, f.R, 14, K.lim, 3.6) + V.tx(f.R - 28, 18, "expected E if H₀ is true", { a: "end", s: 11.5, b: 1 });
+    return s + f.close;
+  };
+  T.add({
+    id: "chigof", ch: 17, title: "Chi-square goodness of fit", pg: "pp. 324–328",
+    skill: "Expected counts from the claimed proportions, the contribution of each category, χ², the degrees of freedom, the critical value and the decision.",
+    tab: "Tab the chi-square table and write “goodness of fit: df = categories − 1; E = n × p” beside it.",
+    ex: { ci: 0, O: [27, 60, 100, 21], alpha: 0.05, want: "chi", hb: true },
+    gen: (R) => {
+      const target = R.pick([true, false]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), want = R.pick(["chi", "chi", "decision", "decision", "crit", "df"]);
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, GFC.length - 1), c = GFC[ci], kk = c.pp.length, nn = R.step(100, 400, 10), E = c.pp.map((q) => T.r(nn * q, 2)), sd = target ? 1.7 : 0.8;
+        const O = E.map((e) => Math.max(1, Math.round(e + R.norm(0, sd) * Math.sqrt(e))));
+        O[kk - 1] = nn - sum(O.slice(0, kk - 1)); // the counts must add up to the sample size
+        if (O[kk - 1] < 1) continue;
+        const p = { ci, O, alpha, want }, q = gcalc(p);
+        if (q.rej === target && Math.abs(q.chi - q.fc) >= Math.max(0.4, 0.06 * q.fc) && Math.abs(q.chi - q.chx) <= 0.006 && q.chi > 0.2 && Math.abs(O[kk - 1] - E[kk - 1]) <= 3.5 * Math.sqrt(E[kk - 1])) return p;
+        if (tries > 800) return p;
+      }
+    },
+    solve(p) {
+      const c = GFC[p.ci], { O, alpha, want } = p, q = gcalc(p), { nn, kk, E, cs, chi, df, fc, rej } = q, dec = want === "decision", xmax = Math.max(chi * 1.25, fc * 1.6, df + 4), sub = (i) => `<sub>${i + 1}</sub>`;
+      const list = (f) => c.names.map((m, i) => `${m} ${f(i)}`).join(", ");
+      return {
+        p, chk: { nn, kk, E, cs, chi, chx: q.chx, df, fc, rej }, ans: { chi, crit: fc, decision: rej ? 0 : 1, df }[want], dp: want === "crit" ? 3 : want === "df" ? 0 : 2, tol: want === "df" ? 0.4 : undefined, choices: dec ? DECIDE : undefined,
+        story: `${c.lead} ${list((i) => pct(c.pp[i]))}. In ${c.tail} (${nn} in all) the counts are ${list((i) => O[i])}. Test, at α = ${alpha}, whether the mix has changed.`,
+        ask: { chi: "the chi-square statistic χ²", crit: "the critical value of χ² from the table", decision: "the conclusion of the test", df: "the degrees of freedom of the test" }[want],
+        hint: { chi: "Round to 2 decimals. Use the contributions as rounded in the working (three decimals).", crit: "Three decimals, as the table prints it.", decision: "Reject H₀ or fail to reject H₀.", df: "A whole number." }[want],
+        steps: [
+          [`The null hypothesis says the counts follow the claimed proportions; the alternative says at least one proportion is different. Goodness of fit is always right-tailed.`, `H₀: ${c.pp.map((q2, i) => `p${sub(i)} = ${n(q2, 2)}`).join(", ")}<br>H₁: at least one proportion differs&nbsp;&nbsp; α = ${alpha}`],
+          [`Each expected count is the sample size times the claimed proportion. The test needs no expected count below 1 and at most 20% of them below 5.`, c.pp.map((q2, i) => `E${sub(i)} = ${nn} × ${n(q2, 2)} = ${x2(E[i])}`).join("<br>")],
+          [`Each category contributes (O − E)² ÷ E. Squaring stops surpluses and shortfalls from cancelling; dividing by E puts big and small categories on one scale.`, O.map((o, i) => `(${o} − ${x2(E[i])})² ÷ ${x2(E[i])} = ${n(cs[i], 3)}`).join("<br>")],
+          [`The test statistic is the sum of the contributions.`, `χ² = ${cs.map((v) => n(v, 3)).join(" + ")} = ${n(chi)}`],
+          [`Degrees of freedom: the number of categories minus 1 (the counts must add up to n, so the last one is not free). Find the critical value in the chi-square table.`, `df = ${kk} − 1 = ${df}&nbsp;&nbsp; χ²<sub>${alpha}, ${df}</sub> = ${n(fc, 3)}&nbsp;&nbsp; rejection region: χ² &gt; ${n(fc, 3)}`],
+          [rej ? `χ² is beyond the critical value. Reject H₀: at α = ${alpha} the mix is not what was claimed.` : `χ² is not beyond the critical value. Fail to reject H₀: this sample is consistent with the claimed mix.`, `χ² = ${n(chi)} ${rej ? "&gt;" : "≤"} ${n(fc, 3)} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `χ² = ${n(chi)} on ${df} df · critical ${n(fc, 3)} · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook’s table sums to 5.33 (software: 5.331); its step 5 on p. 326 prints 4.9, a slip. Critical value 7.815, so fail to reject." : ""}`,
+        trap: `Goodness-of-fit df is categories − 1, not n − 1. The expected counts come from the claimed proportions times n, never from the observed counts. The test is right-tailed only: a small χ² means a close fit, not a problem.`,
+        draw(k) {
+          if (k < 3) return gofPic(c, p, q, k);
+          if (k === 3) return V.hbars({ rows: c.names.map((m, i) => ({ label: m, v: cs[i], c: K.lim, text: n(cs[i], 3) })), max: Math.max(...cs) * 1.15, L: 138, R: 64, label: "How much each category adds to chi-square" }) + `<p class="trn-cap">Each bar is (O − E)² ÷ E for one category; together they make up χ².</p>`;
+          return rightPic({ pdf: (x) => st.chi2pdf(x, df), xmax, xlab: `χ² curve if H₀ is true: ${df} degrees of freedom`, label: "Chi-square curve with the rejection region and the test statistic", k, ks: 4, kc: 5, kv: 6, crit: fc, cd: 3, stat: chi, statLabel: `χ² = ${n(chi)}`, rej });
+        },
+      };
+    },
+  });
+
+  /* ---------- chi-square test of independence (contingency table) ---------- */
+  const CCX = [
+    { rows: ["Day", "Evening", "Night"], cols: ["Scratch", "Dent", "Crack"], by: "Shift", what: "the type of defect", lead: "Rejected parts were classified by shift and by type of defect.", q: "whether the type of defect depends on the shift" },
+    { rows: ["Line 1", "Line 2"], cols: ["Pass", "Rework", "Scrap"], by: "Line", what: "the inspection result", lead: "Final inspection results were recorded for two production lines.", q: "whether the inspection result depends on the line" },
+    { rows: ["Online", "Phone", "In person"], cols: ["Satisfied", "Not satisfied"], by: "Channel", what: "satisfaction", lead: "Customers were asked how they contacted support and whether they were satisfied.", q: "whether satisfaction depends on the contact channel" },
+    { rows: ["Supplier A", "Supplier B"], cols: ["None", "Minor", "Major", "Critical"], by: "Supplier", what: "the defect grade", lead: "Incoming lots from two suppliers were graded by their worst defect.", q: "whether the defect grade depends on the supplier" },
+  ];
+  const ccalc = (p) => {
+    const O = p.O, r = O.length, cc = O[0].length, Ri = O.map(sum), Cj = O[0].map((_, j) => sum(O.map((row) => row[j]))), N = sum(Ri);
+    const E = O.map((row, i) => row.map((_, j) => T.r((Ri[i] * Cj[j]) / N, 2))), cs = O.map((row, i) => row.map((o, j) => T.r(((o - E[i][j]) * (o - E[i][j])) / E[i][j], 3)));
+    const chi = T.r(sum(cs.map(sum)), 2), chx = sum(O.map((row, i) => sum(row.map((o, j) => { const e = (Ri[i] * Cj[j]) / N; return ((o - e) * (o - e)) / e; })))), df = (r - 1) * (cc - 1), fc = xcrit(p.alpha, df);
+    return { r, cc, Ri, Cj, N, E, cs, chi, chx, df, fc, rej: chi > fc, minE: Math.min(...E.flat()) };
+  };
+  const CPAL = [K.main, K.lim, K.bad, K.ok];
+  // Each row's mix across the columns as a 100% bar, with the mix of all rows (the expected mix if the two classifications are independent) underneath.
+  const pctPic = (c, p, q, k) => {
+    const rows = c.rows.length, L = 112, R = 446, bw = R - L, rh = 30, y0 = 30, step = 38, H = y0 + rows * step + 8 + rh + 14;
+    const bar = (shares, y, mid) => { let x = L, rect = "", lab = ""; shares.forEach((sh, j) => { const w = sh * bw; rect += `<rect x="${r1(x)}" y="${y}" width="${r1(Math.max(0, w - 1.5))}" height="${rh}" fill="${CPAL[j]}"/>`; lab += w >= 34 ? V.tx(x + w / 2, y + rh / 2 + 4.5, pct(sh), { c: "#fff", b: 1, s: 12 }) : ""; x += w; }); return rect + (mid || "") + lab; }; // the dashed lines sit between the bars and their labels
+    const all = q.Cj.map((v) => v / q.N), cum = all.slice(0, -1).map((_, j) => sum(all.slice(0, j + 1)));
+    let s = "", kx = 14;
+    c.cols.forEach((m, j) => { s += `<rect x="${r1(kx)}" y="5" width="11" height="11" rx="2" fill="${CPAL[j]}"/>` + V.tx(kx + 15, 15, m, { a: "start", s: 11.5, b: 1 }); kx += 15 + m.length * 9.2 + 14; }); // room for the text at its enlarged phone size
+    p.O.forEach((row, i) => {
+      const y = y0 + i * step;
+      s += V.tx(L - 8, y + 13, c.rows[i], { a: "end", s: 12, b: 1 }) + V.tx(L - 8, y + 26, `n = ${q.Ri[i]}`, { a: "end", s: 10.5, t: 1 }) + bar(row.map((o) => o / q.Ri[i]), y, k >= 2 ? cum.map((cu) => V.ln(L + cu * bw, y - 3, L + cu * bw, y + rh + 3, K.ink, 1.6, "3 3")).join("") : "");
+    });
+    const ya = y0 + rows * step + 8;
+    s += V.ln(L, ya - 5, R, ya - 5, K.soft, 1) + V.tx(L - 8, ya + 13, "All", { a: "end", s: 12.5, b: 1 }) + V.tx(L - 8, ya + 26, k >= 2 ? "expected mix" : `n = ${q.N}`, { a: "end", s: 10.5, t: 1 }) + bar(all, ya);
+    return V.svg(460, H, "Share of each column in every row, against the overall mix", s);
+  };
+  T.add({
+    id: "chicont", ch: 17, title: "Chi-square test of independence", pg: "pp. 324–328",
+    skill: "Expected counts from the row and column totals, the cell contributions, χ², df = (rows − 1)(columns − 1), the critical value and the decision.",
+    tab: "Tab the chi-square table and write “independence: E = row total × column total ÷ grand total; df = (rows − 1)(columns − 1)” beside it.",
+    ex: { ci: 0, O: [[30, 40, 10], [20, 30, 20], [10, 20, 20]], alpha: 0.05, want: "chi", cell: [0, 0] },
+    gen: (R) => {
+      const target = R.pick([true, false]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), want = R.pick(["chi", "chi", "decision", "decision", "crit", "df", "exp"]);
+      for (let tries = 0; ; tries++) {
+        const ci = R.int(0, CCX.length - 1), c = CCX[ci], r = c.rows.length, cc = c.cols.length, N0 = R.step(120, 360, 20), rw = c.rows.map(() => R.int(2, 5)), cw = c.cols.map(() => R.int(2, 6)), rs = sum(rw), cs = sum(cw), s = target ? R.pick([0.35, 0.5, 0.65]) : R.pick([0.06, 0.1, 0.15]);
+        const O = rw.map((a) => cw.map((b) => Math.max(2, Math.round(((N0 * a * b) / (rs * cs)) * (1 + R.pick([-1, 1]) * R.f() * s)))));
+        const p = { ci, O, alpha, want, cell: [R.int(0, r - 1), R.int(0, cc - 1)] }, q = ccalc(p);
+        if (q.rej === target && q.minE >= 5 && Math.abs(q.chi - q.fc) >= Math.max(0.4, 0.06 * q.fc) && Math.abs(q.chi - q.chx) <= 0.006 && q.chi > 0.3) return p;
+        if (tries > 800) return p;
+      }
+    },
+    solve(p) {
+      const c = CCX[p.ci], { O, alpha, want } = p, q = ccalc(p), { r, cc, Ri, Cj, N, E, cs, chi, df, fc, rej } = q, dec = want === "decision", xmax = Math.max(chi * 1.25, fc * 1.6, df + 4), [ei, ej] = want === "exp" ? p.cell : [0, 0];
+      const head = (more) => [c.by, ...c.cols, ...more];
+      const obs = V.table({ head: head(["Total"]), rows: [...O.map((row, i) => [c.rows[i], ...row.map(String), String(Ri[i])]), ["Total", ...Cj.map(String), String(N)]] });
+      const exp = V.table({ head: head([]), rows: E.map((row, i) => [c.rows[i], ...row.map(x2)]), hi: [[ei, ej + 1]], cap: "Amber: the cell worked out above." });
+      const con = V.table({ head: head([]), rows: cs.map((row, i) => [c.rows[i], ...row.map((v) => n(v, 3))]) });
+      return {
+        p, chk: { r, cc, Ri, Cj, N, E, cs, chi, chx: q.chx, df, fc, rej, minE: q.minE, cell: p.cell }, ans: { chi, crit: fc, decision: rej ? 0 : 1, df, exp: E[ei][ej] }[want], dp: want === "crit" ? 3 : want === "df" ? 0 : 2, tol: want === "df" ? 0.4 : undefined, choices: dec ? DECIDE : undefined,
+        story: `<p>${c.lead} The counts are below. Test, at α = ${alpha}, ${c.q}.</p>${V.table({ head: head([]), rows: O.map((row, i) => [c.rows[i], ...row.map(String)]) })}`,
+        ask: { chi: "the chi-square statistic χ²", crit: "the critical value of χ² from the table", decision: "the conclusion of the test", df: "the degrees of freedom of the test", exp: `the expected count for ${c.rows[ei]} and ${c.cols[ej]}` }[want],
+        hint: { chi: "Round to 2 decimals. Use the contributions as rounded in the working (three decimals).", crit: "Three decimals, as the table prints it.", decision: "Reject H₀ or fail to reject H₀.", df: "A whole number.", exp: "Two decimals." }[want],
+        steps: [
+          [`The null hypothesis says the two classifications are independent: every row has the same mix across the columns. The alternative says they are associated. First add up the rows and columns.`, `H₀: ${c.what} is independent of ${c.by.toLowerCase()}&nbsp;&nbsp; H₁: they are associated&nbsp;&nbsp; α = ${alpha}`, obs],
+          [`If they were independent, a cell would get its row’s share of its column’s total: E = row total × column total ÷ grand total. Every expected count should be at least 1, with no more than 20% below 5; the smallest here is ${x2(q.minE)}.`, `E<sub>${ei + 1}${ej + 1}</sub> = ${Ri[ei]} × ${Cj[ej]} ÷ ${N} = ${x2(E[ei][ej])}`, exp],
+          [`Each cell contributes (O − E)² ÷ E. Squaring stops surpluses and shortfalls from cancelling; dividing by E puts big and small cells on one scale.`, `(${O[0][0]} − ${x2(E[0][0])})² ÷ ${x2(E[0][0])} = ${n(cs[0][0], 3)} (first cell)`, con],
+          [`Add the ${r * cc} contributions.`, `χ² = ${cs.flat().map((v) => n(v, 3)).join(" + ")} = ${n(chi)}`],
+          [`Degrees of freedom: (rows − 1) × (columns − 1). Find the critical value in the chi-square table.`, `df = (${r} − 1)(${cc} − 1) = ${df}&nbsp;&nbsp; χ²<sub>${alpha}, ${df}</sub> = ${n(fc, 3)}&nbsp;&nbsp; rejection region: χ² &gt; ${n(fc, 3)}`],
+          [rej ? `χ² is beyond the critical value. Reject H₀: at α = ${alpha} the two classifications are associated.` : `χ² is not beyond the critical value. Fail to reject H₀: the data do not show an association.`, `χ² = ${n(chi)} ${rej ? "&gt;" : "≤"} ${n(fc, 3)} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `χ² = ${n(chi)} on ${df} df · critical ${n(fc, 3)} · ${rej ? "reject H₀" : "fail to reject H₀"}. A significant χ² shows an association, not its cause, and not how strong it is.`,
+        trap: `Contingency df is (rows − 1)(columns − 1), not the number of cells − 1. Each expected count is row total × column total ÷ grand total, never taken from the observed cell itself. The test is right-tailed only.`,
+        draw(k) {
+          return k < 4 ? pctPic(c, p, q, k) : rightPic({ pdf: (x) => st.chi2pdf(x, df), xmax, xlab: `χ² curve if H₀ is true: ${df} degrees of freedom`, label: "Chi-square curve with the rejection region and the test statistic", k, ks: 4, kc: 5, kv: 6, crit: fc, cd: 3, stat: chi, statLabel: `χ² = ${n(chi)}`, rej });
+        },
+      };
+    },
+  });
 })();

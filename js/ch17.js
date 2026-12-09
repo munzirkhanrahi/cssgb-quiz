@@ -105,6 +105,8 @@ G.chapter({
           ["Total", "Σy² − C, with C = T²/N", "N − 1", "", ""]
         ])}
         <p>Polyurethane casting at 240, 220 and 200 °F, four batches each, response = moisture content (% H₂O). Totals 42.3, 46.9, 54.1; SS<sub>T</sub> = 21.03, SS<sub>B</sub> = 17.69, SS<sub>W</sub> = 3.34; F = 8.84 ÷ 0.371 = 23.8 &gt; F(0.05; 2, 9) = 4.26 → reject: temperature affects moisture.</p>
+        ${G.w("tr-anovaf")}
+        ${G.w("tr-anovatab")}
         ${G.w("anova")}
         ${G.flag(`<p>The hand table shows F = 23.92 because it divides the rounded values 8.85 ÷ 0.37; unrounded it's 23.81, as the software reports (p = 0.00025). In Figures 17.6–17.7 the group labels are swapped: the group with total 42.3 and mean 10.575 is 240 °F, not 200 °F.</p>`)}
         ${G.trap(`<p>A significant ANOVA says <b>at least one</b> mean differs — not which, and not that all differ. Running many t-tests instead inflates the overall chance of a Type I error, which is why ANOVA exists.</p>`)}`
@@ -114,8 +116,12 @@ G.chapter({
       html: `
         <p><b>Goodness of fit</b> — do observed counts match an expected distribution? <b>Contingency table</b> — are two classifications independent? Both use χ² = Σ(O − E)² ÷ E, are right-tailed, and need every expected count ≥ 1 with no more than 20% below 5. A contingency coefficient measures the strength of a significant association.</p>
         <p>Defect mix example: historical 16% paint run, 28% blister, 42% decal crooked, 14% door cracked; this week 27, 60, 100, 21 (n 208). Expected 33.28, 58.24, 87.36, 29.12. χ² = 1.185 + 0.053 + 1.829 + 2.264 = <b>5.33</b>, df 3, critical 7.815, p = 0.149 → fail to reject.</p>
+        ${G.w("tr-chigof")}
         ${G.w("chisq")}
         ${G.flag(`<p>Step 5 on p. 326 reports χ² = 4.9, but the table directly above sums to 5.33 (and the software shows 5.331). The conclusion doesn't change.</p>`)}
+        <h3>Test of independence (contingency table)</h3>
+        <p>For two classifications, the expected count of a cell is row total × column total ÷ grand total, χ² adds (O − E)² ÷ E over every cell, and df = (rows − 1)(columns − 1). A large χ² means the mix in one row differs from the mix in another: the two classifications are associated.</p>
+        ${G.w("tr-chicont")}
         ${G.trap(`<p>Goodness-of-fit df = k − 1 categories; contingency df = (rows − 1)(columns − 1). Expected counts come from the hypothesized proportions (GOF) or from row total × column total ÷ grand total (contingency) — never from the observed cell itself.</p>`)}`
     }
   ],

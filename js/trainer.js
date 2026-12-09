@@ -433,13 +433,15 @@
       return html;
     }
 
+    // Statements that share a line (two non-breaking spaces apart) wrap as whole statements, never in the middle of an expression.
+    const stmts = (h) => h.split("<br>").map((l) => { const a = l.split("&nbsp;&nbsp;"); return a.length > 1 ? a.map((x) => `<span class="trn-st">${x}</span>`).join("") : l; }).join("<br>");
     function paint(focus) {
       const n = P.steps.length, go = mode === "go";
       $$("[data-m]", el).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === mode)));
       q("[data-story]").innerHTML = `${/^\s*</.test(P.story) ? P.story : `<p>${P.story}</p>`}<p class="trn-ask"><b>Find ${P.ask}.</b>${P.hint ? ` <span class="soft">${P.hint}</span>` : ""}</p>`;
       q("[data-vis]").innerHTML = P.draw(k);
       T.fit(q("[data-vis]"));
-      q("[data-steps]").innerHTML = P.steps.slice(0, k).map((s, i) => `<li${i === k - 1 && k < n ? ' class="new"' : ""}><p>${s[0]}</p>${s[1] ? `<p class="formula trn-calc">${s[1]}</p>` : ""}${s[2] ? `<div class="trn-blk">${s[2]}</div>` : ""}</li>`).join("");
+      q("[data-steps]").innerHTML = P.steps.slice(0, k).map((s, i) => `<li${i === k - 1 && k < n ? ' class="new"' : ""}><p>${s[0]}</p>${s[1] ? `<p class="formula trn-calc">${stmts(s[1])}</p>` : ""}${s[2] ? `<div class="trn-blk">${s[2]}</div>` : ""}</li>`).join("");
       const c = q("[data-ctl]");
       let showResult = false;
       if (!go) {

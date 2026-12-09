@@ -799,6 +799,8 @@ html[data-theme="dark"] .trn { --acc: var(--cc-l); }
 .trn-steps li::before { content: counter(ts); grid-row: span 2; font: 700 1.2rem/1.6rem var(--display); color: var(--on-fill); background: var(--acc); border-radius: 6px; text-align: center; height: 1.6rem; }
 .trn-steps li p { margin: 0; grid-column: 2; }
 .trn-calc.formula { display: block; width: fit-content; max-width: 100%; margin: .1rem 0 .1rem; font-size: 1.08rem; overflow-wrap: anywhere; }
+.trn-st { display: inline-block; vertical-align: top; margin-right: 1.3em; }
+.trn-st:last-child { margin-right: 0; }
 .trn-blk { grid-column: 2; margin-top: .3rem; }
 .trn-blk .tbl-wrap { margin: .3rem 0; }
 .trn-blk table.tbl { font-size: .9rem; }
