@@ -36,6 +36,7 @@ G.chapter({
       html: `
         <p>QFD links customer requirements to product and process features. Its input is the voice of the customer; its output is a traceable matrix from customer wants (<b>whats</b>) to technical requirements (<b>hows</b>) and targets. There is no single standard format.</p>
         ${G.w("hoq")}
+        ${G.w("tr-qfdwt")}
         ${G.w("qfdcalc")}
         <ul>
           <li>The product-planning matrix can cascade into <b>part planning</b> and then <b>process planning</b> matrices — the outputs of one stage become the inputs of the next.</li>

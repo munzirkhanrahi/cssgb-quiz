@@ -24,6 +24,7 @@ G.chapter({
           <div class="fcell"><h4>Non-repairable items</h4><div class="formula">MTTF = 1 / λ</div><p>Mean time to failure</p></div>
           <div class="fcell"><h4>Repairable items</h4><div class="formula">MTBF = 1 / λ</div><p>Mean time between failures</p></div>
         </div>
+        ${G.w("tr-mtbfcalc")}
         ${G.w("mtbf")}
         ${G.trap(`<p><b>MTTF</b> is for items you replace (a bulb); <b>MTBF</b> for items you repair (a pump). The 1/λ relationship holds for a constant failure rate.</p>`)}`
     },

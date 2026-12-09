@@ -1,4 +1,4 @@
-/* Trainer families for Chapter 3: the FMEA risk priority number.
+/* Trainer families for Chapter 3: the FMEA risk priority number, and failure rate with MTBF and MTTF.
    Format: see ex-ch15.js. Every number shown is computed here from the inputs, and every step uses the numbers as printed. */
 (function () {
   "use strict";
@@ -158,6 +158,187 @@
         p, chk: { rpns: q.rpns, mx: q.mx, win: q.win, tie, SO: q.SO, X: q.X, Y: q.Y, pct: q.pct, cnt: q.cnt },
         ans, dp: want === "pct" ? 1 : 0, ...(want === "pct" ? {} : { tol: 0.5 }), unit: want === "pct" ? "%" : "", choices: want === "first" ? q.ms.map((m) => m.name) : undefined,
         story, ask: RASK[want], hint: RHINT[want], steps, note, trap: RTRAP[want], draw,
+      };
+    },
+  });
+
+  /* ---------- Failure rate, MTBF and MTTF ---------- */
+  const REP = [{ u: "conveyor motor", us: "conveyor motors" }, { u: "label printer", us: "label printers" }, { u: "air compressor", us: "air compressors" }, { u: "packing machine", us: "packing machines" }, { u: "pump", us: "pumps" }];
+  const NON = [{ u: "bulb", us: "bulbs" }, { u: "relay", us: "relays" }, { u: "sensor", us: "sensors" }, { u: "fuse", us: "fuses" }, { u: "battery", us: "batteries" }];
+  // Mean lives in hours that divide 100,000, so λ has at most five decimals per hour and at most two per 1,000 hours: every printed step is exact.
+  const MS = [250, 400, 500, 625, 800, 1000, 1250, 2000, 2500, 4000, 5000, 6250, 10000];
+  const trim = (s) => (s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s);
+  const lamTxt = (m) => trim(n(1 / m, 5)); // λ in failures per hour
+  const lam1000 = (m) => trim(n(1000 / m, 2)); // λ in failures per 1,000 hours
+  const hr = (v) => n(v, 0);
+  const sm = (a) => a.reduce((s, v) => s + v, 0);
+  const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  // units × hours each, with the failures scattered over the bars (position in percent of the bar)
+  const pooled = (R) => {
+    for (let t = 0; t < 6000; t++) {
+      const M = R.pick(MS), F = R.int(2, 8), TOT = M * F, ns = [3, 4, 5, 6].filter((x) => TOT % x === 0 && (TOT / x) % 50 === 0 && TOT / x >= 200 && TOT / x <= 10000 && x !== F);
+      if (!ns.length) continue;
+      const nn = R.pick(ns), marks = [];
+      for (let f = 0; f < F; f++) for (let g = 0; g < 60; g++) { const u = R.int(0, nn - 1), fr = R.int(8, 95); if (!marks.some((m) => m[0] === u && Math.abs(m[1] - fr) < 13)) { marks.push([u, fr]); break; } }
+      if (marks.length !== F) continue;
+      return { n: nn, t: TOT / nn, F, marks: marks.sort((a, b) => a[0] - b[0] || a[1] - b[1]) };
+    }
+    throw new Error("mtbfcalc: no test found");
+  };
+  // lives of items run to failure: all different, adding to n × the mean life; the median is not near the mean
+  const lifeSet = (R) => {
+    for (let t = 0; t < 6000; t++) {
+      const M = R.pick(MS.filter((m) => m <= 5000)), k = R.pick([4, 5, 6]), g = M % 10 === 0 ? 10 : 5, lo = Math.ceil((0.45 * M) / g), hi = Math.floor((1.7 * M) / g), v = [];
+      for (let i = 0; i < k - 1; i++) v.push(R.int(lo, hi) * g);
+      const last = k * M - sm(v);
+      if (last < lo * g || last > hi * g) continue;
+      v.push(last);
+      const s = v.slice().sort((a, b) => a - b), med = k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2;
+      if (new Set(v).size !== k || Math.abs(med - M) < 0.06 * M || Math.abs(s[k - 1] - M) < 0.1 * M) continue;
+      return v;
+    }
+    throw new Error("mtbfcalc: no lives found");
+  };
+  // m machines of h hours each, with a total that is a whole number of mean lives
+  const fleet = (R) => {
+    for (let t = 0; t < 6000; t++) {
+      const M = R.pick(MS), k = R.int(2, 8), H = M * k, ms = [3, 4, 5, 6, 8].filter((x) => H % x === 0 && (H / x) % 50 === 0 && H / x >= 200 && H / x <= 10000);
+      if (!ms.length) continue;
+      const m = R.pick(ms);
+      return { m, h: H / m, M };
+    }
+    throw new Error("mtbfcalc: no fleet found");
+  };
+
+  const Xm = (x, y) => `<path d="M${(x - 4.5).toFixed(1)},${(y - 4.5).toFixed(1)}l9,9M${(x + 4.5).toFixed(1)},${(y - 4.5).toFixed(1)}l-9,9" stroke="${K.bad}" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+  const barBg = (x, y, w, h) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h}" rx="3" fill="var(--acc)" opacity=".2"/>`;
+  // Unit bars with the failures marked; later, all the hours end to end, split into one stretch per failure.
+  // o: { n, t, marks, segs, M, name, st, pool (first stage that shows all hours end to end), brace (first stage that marks one stretch), cap:[stage 0, from stage 1], lines:[[stage, text]], label }
+  const poolPic = (o) => {
+    const W = 460, L = 68, R = W - 16, bw = R - L, rh = 22;
+    let y = 8, out = "";
+    for (let i = 0; i < o.n; i++) {
+      const cy = y + rh / 2;
+      out += V.tx(L - 8, cy + 4.5, `Unit ${i + 1}`, { a: "end", s: 12, t: 1 }) + barBg(L, cy - 7, bw, 14);
+      o.marks.forEach((m) => { if (m[0] === i) out += Xm(L + (m[1] / 100) * bw, cy); });
+      y += rh;
+    }
+    out += V.ln(L, y + 3, R, y + 3, K.soft, 1.2) + V.ln(L, y, L, y + 8, K.soft, 1.2) + V.ln(R, y, R, y + 8, K.soft, 1.2) + V.tx(L, y + 21, "0", { s: 11.5, t: 1 }) + V.tx(R, y + 21, `${hr(o.t)} h`, { a: "end", s: 11.5, t: 1 });
+    y += 40;
+    out += o.st >= 1 ? V.tx(W / 2, y, o.cap[1], { b: 1, s: 12.5, c: K.main }) : V.tx(W / 2, y, o.cap[0], { s: 12, t: 1 });
+    if (o.legend) { y += 17; out += V.tx(W / 2, y, o.legend, { s: 11.5, t: 1 }); } // what the red crosses are, on a line of its own so no caption is wider than a phone screen
+    let H = y + 12;
+    if (o.st >= o.pool) {
+      const yb = y + (o.brace < 99 ? 56 : 36), seg = bw / o.segs;
+      out += V.tx(L - 8, yb + 4.5, "All hours", { a: "end", s: 12, t: 1 }) + barBg(L, yb - 8, bw, 16);
+      if (o.st >= o.brace) out += `<rect x="${L}" y="${yb - 8}" width="${seg.toFixed(1)}" height="16" rx="3" fill="var(--acc)" opacity=".45"/>`;
+      for (let i = 1; i <= o.segs; i++) { if (i < o.segs) out += V.ln(L + i * seg, yb - 8, L + i * seg, yb + 8, K.soft, 1.2); out += Xm(L + i * seg, yb); }
+      if (o.st >= o.brace) { const by = yb - 18; out += V.ln(L, by, L + seg, by, K.ink, 1.6) + V.ln(L, by - 4, L, by + 4, K.ink, 1.6) + V.ln(L + seg, by - 4, L + seg, by + 4, K.ink, 1.6) + V.tx(L + seg / 2, by - 7, `${o.name} = ${hr(o.M)} h`, { b: 1, s: 12.5 }); }
+      let ly = yb + 28;
+      o.lines.forEach(([st, text]) => { if (o.st >= st) { out += V.tx(W / 2, ly, text, { b: 1, s: 12.5, c: K.main }); ly += 18; } });
+      H = ly - 6;
+    }
+    return V.svg(460, H, o.label, out);
+  };
+  // Items run to failure: one bar each, ended by a cross; at the end the average life is marked.
+  const lifePic = (p, st, name) => {
+    const W = 460, L = 62, R = W - 54, rh = 24, nn = p.lives.length, mx = Math.max(...p.lives), sc = (R - L) / mx, S = sm(p.lives), M = S / nn, lt = lamTxt(M), us = (p.kind === "rep" ? REP : NON)[p.ci].us;
+    let y = st >= 3 ? 34 : 10, out = "";
+    const y0 = y;
+    p.lives.forEach((v, i) => {
+      const cy = y + rh / 2, w = v * sc;
+      out += V.tx(L - 8, cy + 4.5, `Item ${i + 1}`, { a: "end", s: 12, t: 1 }) + barBg(L, cy - 7, w, 14) + Xm(L + w, cy) + V.tx(L + w + 11, cy + 4.5, hr(v), { a: "start", s: 12, t: 1 });
+      y += rh;
+    });
+    out += V.ln(L, y0 - 2, L, y + 2, K.soft, 1.2);
+    if (st >= 3) { const mxp = L + M * sc; out += V.ln(mxp, y0 - 8, mxp, y + 2, K.ink, 1.8, "6 4") + V.tx(mxp, y0 - 13, `${name} = ${hr(M)} h`, { b: 1, s: 12.5 }); }
+    const caps = [[`${nn} ${us}, each run until it failed`], ["total operating time", `${p.lives.map(hr).join(" + ")} = ${hr(S)} h`], [`λ = ${nn} ÷ ${hr(S)} = ${lt} failures per hour`], [`the plain average life: ${hr(S)} ÷ ${nn} = ${hr(M)} h`]];
+    caps[st].forEach((line, i) => { out += V.tx(W / 2, y + 24 + 18 * i, line, st ? { b: 1, s: 12.5, c: K.main } : { s: 12, t: 1 }); }); // two lines are kept free so the picture does not change height from step to step
+    return V.svg(W, y + 54, `Lives of ${nn} items run to failure`, out);
+  };
+
+  const ASK2 = { mtbf: "the MTBF, in hours", mttf: "the MTTF, in hours", lam: "the failure rate λ, in failures per 1,000 hours", exp: "the expected number of failures", name: "the correct measure and its value" };
+  const HINT2 = { mtbf: "A whole number of hours.", mttf: "A whole number of hours.", lam: "At most two decimals.", exp: "A whole number.", name: "Decide the name first, then the value." };
+
+  T.add({
+    id: "mtbfcalc", ch: 3, title: "Failure rate, MTBF and MTTF", pg: "pp. 55–57",
+    skill: "λ = failures ÷ total operating time; MTBF (repaired items) or MTTF (replaced items) = 1 ÷ λ, for a constant failure rate; expected failures = operating time ÷ mean life.",
+    tab: "Write “MTBF = repaired, MTTF = replaced; both 1 ÷ λ” beside the failure-rate formulas, and “total time = units × hours each” under them.",
+    ex: { want: "mtbf", kind: "rep", ci: 0, n: 5, t: 2000, F: 4, marks: [[0, 35], [1, 72], [2, 20], [3, 55]] },
+    gen: (R) => {
+      const want = R.pick(["mtbf", "mtbf", "mttf", "mttf", "lam", "exp", "name", "name"]), ci = R.int(0, 4);
+      if (want === "mttf") return { want, kind: "non", ci, lives: lifeSet(R) };
+      if (want === "exp") return { want, kind: "rep", ci, ...fleet(R) };
+      return { want, kind: want === "mtbf" ? "rep" : R.pick(["rep", "non"]), ci, ...pooled(R), ...(want === "name" ? { ord: R.shuffle([0, 1, 2, 3]) } : {}) };
+    },
+    solve(p) {
+      const want = p.want, kind = p.kind, c = (kind === "rep" ? REP : NON)[p.ci], NAME = kind === "rep" ? "MTBF" : "MTTF", OTHER = kind === "rep" ? "MTTF" : "MTBF";
+      const fix = kind === "rep" ? "Each time one fails it is repaired and put back to work." : "Each time one fails it is thrown away and replaced by a new one.";
+      if (want === "mttf") {
+        const nn = p.lives.length, S = sm(p.lives), M = S / nn, lt = lamTxt(M);
+        return {
+          p, chk: { S, M, nn }, ans: M, dp: 0, unit: "h",
+          story: `${nn} ${c.us} are each run until they fail. They cannot be repaired. The lives, in hours, are ${p.lives.map(hr).join(", ")}. Assume a constant failure rate.`,
+          ask: ASK2.mttf, hint: HINT2.mttf,
+          steps: [
+            [`Every item ran until it failed, so its life is its operating time. Add the hours of all the items.`, `Total operating time = ${p.lives.map(hr).join(" + ")} = ${hr(S)} h`],
+            [`Each item failed once, so the number of failures is the number of items. The failure rate λ is the failures per hour of operation.`, `λ = ${nn} ÷ ${hr(S)} = ${lt} failures per hour`],
+            [`The items are replaced when they fail, so the mean time to failure is the reciprocal of λ.`, `MTTF = 1 ÷ λ = 1 ÷ ${lt} = ${hr(M)} h`],
+          ],
+          note: `MTTF ${hr(M)} h, the same as the plain average life: ${hr(S)} ÷ ${nn} = ${hr(M)} h`,
+          trap: `MTTF is for items that are replaced when they fail (a bulb); an item that is repaired (a pump) has an MTBF. For items run to failure it is the total hours ÷ the number of items, the average life: not the median life and not the longest. The 1 ÷ λ relationship assumes a constant failure rate.`,
+          draw: (k) => lifePic(p, k, "MTTF"),
+        };
+      }
+      if (want === "exp") {
+        const H = p.m * p.h, k = H / p.M, lt = lamTxt(p.M);
+        return {
+          p, chk: { H, k }, ans: k, dp: 0, tol: 0.5, unit: "failures",
+          story: `A plant runs ${p.m} ${c.us} for ${hr(p.h)} hours each. Each ${c.u} has an MTBF of ${hr(p.M)} hours. Assume a constant failure rate.`,
+          ask: ASK2.exp, hint: HINT2.exp,
+          steps: [
+            [`Failures come from every machine, so add up the operating time of all of them: the number of machines times the hours each runs.`, `Total operating time = ${p.m} × ${hr(p.h)} = ${hr(H)} h`],
+            [`One failure is expected for every MTBF of operating time, so divide the total time by the MTBF. That is the same as multiplying λ by the time.`, `Expected failures = ${hr(H)} ÷ ${hr(p.M)} = ${k}<br>Check with λ: ${lt} × ${hr(H)} = ${k}`],
+          ],
+          note: `${k} failures expected: ${hr(H)} h of operation at one failure per ${hr(p.M)} h, on average`,
+          trap: `Expected failures = total operating time ÷ MTBF. The total is machines × hours each (${p.m} × ${hr(p.h)} = ${hr(H)} h), not the hours of one machine. Equivalently, failures = λ × time. With a constant failure rate this is an average: the failures are not spaced exactly one MTBF apart.`,
+          draw: (kk) => poolPic({ n: p.m, t: p.h, marks: [], segs: k, M: p.M, name: "MTBF", st: kk, pool: 2, brace: 2, cap: [`${p.m} ${c.us}, ${hr(p.h)} h each`, `total operating time = ${p.m} × ${hr(p.h)} = ${hr(H)} h`], lines: [[2, `${hr(H)} ÷ ${hr(p.M)} = ${k} failures`]], label: `${p.m} machines, their hours added end to end and split into stretches of one MTBF` }),
+        };
+      }
+      // a test of units run for the same time, with failures counted: mtbf, lam, name
+      const TOT = p.n * p.t, M = TOT / p.F, lt = lamTxt(M);
+      const story = `${p.n} ${c.us} are each run for ${hr(p.t)} hours. ${fix} In all, ${p.F} failures are recorded. Assume a constant failure rate.`;
+      const s1 = [`Failures come from all the units, so add up all their running hours: the number of units times the hours each ran.`, `Total operating time = ${p.n} × ${hr(p.t)} = ${hr(TOT)} h`];
+      const s2 = [`The failure rate λ is the number of failures per hour of operation.`, `λ = failures ÷ total operating time = ${p.F} ÷ ${hr(TOT)} = ${lt} failures per hour`];
+      const s3 = [kind === "rep" ? `The items are repaired and put back to work, so the mean time between failures is the reciprocal of λ.` : `The items are replaced when they fail, so the mean time to failure is the reciprocal of λ.`, `${NAME} = 1 ÷ λ = 1 ÷ ${lt} = ${hr(M)} h`];
+      const s3l = [`Failure rates are often quoted per 1,000 operating hours: multiply the rate per hour by 1,000.`, `λ = ${lt} × 1,000 = ${lam1000(M)} failures per 1,000 h`];
+      const s0 = [`Decide the name from what happens after a failure. An item that is repaired and returned to service has an MTBF; an item that is replaced has an MTTF.`, `${cap1(c.us)} are ${kind === "rep" ? "repaired and put back to work" : "replaced when they fail"} → ${NAME}`];
+      const pic = (st, extra) => poolPic({ n: p.n, t: p.t, marks: p.marks, segs: p.F, M, name: NAME, st, pool: 2, brace: want === "lam" ? 99 : 3, cap: [`${p.n} ${c.us}, ${hr(p.t)} h each`, `total operating time = ${p.n} × ${hr(p.t)} = ${hr(TOT)} h`], legend: `red crosses mark the ${p.F} failures`, lines: [[2, `λ = ${p.F} ÷ ${hr(TOT)} = ${lt} failures per hour`]].concat(extra || []), label: `${p.n} units run for ${hr(p.t)} hours with ${p.F} failures, and all the hours end to end` });
+      if (want === "lam") {
+        return {
+          p, chk: { TOT, M, lam: 1000 / M }, ans: 1000 / M, dp: 2, unit: "failures per 1,000 h", story, ask: ASK2.lam, hint: HINT2.lam, steps: [s1, s2, s3l],
+          note: `λ = ${lt} per hour = ${lam1000(M)} per 1,000 h; the mean life is ${hr(M)} h`,
+          trap: `λ is failures per hour of operation: divide by the total operating time (${p.n} × ${hr(p.t)} = ${hr(TOT)} h), not by the hours of one unit. Per 1,000 hours means the per-hour rate × 1,000. The reciprocal of λ is the mean life, ${hr(M)} h, which is not the rate.`,
+          draw: (k) => pic(k, [[3, `${lt} × 1,000 = ${lam1000(M)} failures per 1,000 h`]]),
+        };
+      }
+      const slip = `Dividing the total time by the number of units (${p.n}) instead of the number of failures (${p.F}) gives only the hours each unit ran, ${hr(p.t)} h.`;
+      if (want === "mtbf") {
+        return {
+          p, chk: { TOT, M, lam: 1 / M }, ans: M, dp: 0, unit: "h", story, ask: ASK2.mtbf, hint: HINT2.mtbf, steps: [s1, s2, s3],
+          note: `λ = ${lt} per hour, so MTBF = ${hr(M)} h`,
+          trap: `MTBF is for items that are repaired and returned to service; MTTF is for items that are replaced. Both are 1 ÷ λ, which assumes a constant failure rate. Total operating time is units × hours each. ${slip}`,
+          draw: (k) => pic(k),
+        };
+      }
+      // name: choose the right word and the right value
+      const base = [`${NAME} = ${hr(M)} h`, `${OTHER} = ${hr(M)} h`, `${NAME} = ${hr(p.t)} h`, `${OTHER} = ${hr(p.t)} h`], choices = p.ord.map((i) => base[i]);
+      return {
+        p, chk: { TOT, M, lam: 1 / M, name: NAME }, ans: p.ord.indexOf(0), dp: 0, choices, story, ask: ASK2.name, hint: HINT2.name, steps: [s0, s1, s2, s3],
+        note: `${NAME} = ${hr(M)} h`,
+        trap: `MTBF is for items that are repaired and returned to service (a pump); MTTF is for items that are replaced when they fail (a bulb). The number is 1 ÷ λ either way, and it assumes a constant failure rate. ${slip}`,
+        draw: (k) => pic(Math.max(0, k - 1)),
       };
     },
   });

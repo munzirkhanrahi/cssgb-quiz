@@ -91,6 +91,7 @@ G.chapter({
         <p>Goals must be consistent with long-term strategy. <b>Hoshin planning</b>: a company develops up to four vision statements of where it should be in five years, builds goals and work plans from them, and audits progress periodically.</p>
         <p>Once projects succeed there are more ideas than capacity, so a <b>project selection group</b> — Master Black Belts, Black Belts, champions and key executives — sets criteria, assigns Six Sigma projects (heavy data analysis, DOE) or lean projects (no such analysis), and sends new-product design to DFSS. Criteria usually convert to financial terms; other things equal, the biggest bottom-line contribution wins.</p>
         <div class="formula">Expected profit = Σ (profit × probability)</div>
+        ${G.w("tr-expprofit")}
         ${G.w("exprofit")}
         <p>Estimate the probabilities with a <b>SWOT</b> analysis (strengths, weaknesses, opportunities, threats).</p>
         <h3>SMART goals (new in the 2022 BoK)</h3>
