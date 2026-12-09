@@ -14,6 +14,14 @@
     left: { h1: (m) => `μ &lt; ${m}`, word: "is lower than", area: (a) => a },
     right: { h1: (m) => `μ &gt; ${m}`, word: "is higher than", area: (a) => a },
   };
+  // A dashed vertical line that stops short of every label it would cross. boxes: [{ x, y, s, t }] = centre, baseline, font size, text.
+  // The width is a generous estimate, because the phone scales picture text up by as much as 1.35.
+  const GAPLN = (x, y0, y1, boxes, c, w) => {
+    const cut = boxes.filter((b) => Math.abs(b.x - x) < (b.t.length * 0.72 * b.s) / 2 + 4).map((b) => [b.y - 0.85 * b.s - 2, b.y + 0.3 * b.s + 2]).sort((a, b) => a[0] - b[0]);
+    let s = "", y = y0;
+    cut.forEach(([a, b]) => { if (a - y > 4) s += V.ln(x, y, x, a, c, w, "5 4"); y = Math.max(y, b); });
+    return s + (y1 - y > 4 ? V.ln(x, y, x, y1, c, w, "5 4") : "");
+  };
   const reject = (tail, t, tc) => (tail === "two" ? Math.abs(t) > tc : tail === "left" ? t < -tc : t > tc);
 
   T.add({
@@ -147,8 +155,12 @@
           const X = f2.x, yA = 74, yB = 118, yC = 146, edge = (x, half) => (x - half < 6 ? "start" : x + half > f2.W - 6 ? "end" : "middle");
           let s = f2.open + f2.axes;
           if (dec) { // the claimed mean: a line drawn first, so every label after it can sit on a white halo; its verdict appears with the last step
+            const lab = [{ x: X(p.xbar), y: yA - 15, s: 11.5, t: `x̄ = ${nd(p.xbar)}` }]; // the labels the claim line must not run through
+            if (k >= 5) lab.push({ x: X(q.lo), y: yA + 24, s: 12.5, t: nd(q.lo) }, { x: X(q.hi), y: yA + 24, s: 12.5, t: nd(q.hi) });
+            if (k >= 2) lab.push({ x: X(p.xbar), y: yB - 6, s: 12, t: `SE = ${n(q.se, q.sdp)}` });
+            if (k >= 4) lab.push({ x: X(p.xbar), y: yC - 6, s: 12, t: `E = ${n(q.crit, 3)} × SE = ${nd(E)}` });
             const xm = X(p.mu0);
-            s += V.ln(xm, f2.T - 10, xm, f2.B, K.lim, 1.8, "5 4") + V.tx(xm, f2.T - 30, `claim μ₀ = ${nd(p.mu0)}`, { c: K.lim, b: 1, s: 12, a: edge(xm, 76) });
+            s += GAPLN(xm, f2.T - 10, f2.B, lab, K.lim, 1.8) + V.tx(xm, f2.T - 30, `claim μ₀ = ${nd(p.mu0)}`, { c: K.lim, b: 1, s: 12, a: edge(xm, 76) });
             if (k >= 6) s += V.tx(xm, f2.T - 16, inside ? "inside → fail to reject H₀" : "outside → reject H₀", { c: inside ? K.ink : K.bad, b: 1, s: 12, a: edge(xm, 76) }); // both lines share one anchor so they stay aligned
           }
           if (k >= 5) s += `<rect x="${X(q.lo).toFixed(1)}" y="${yA - 7}" width="${(X(q.hi) - X(q.lo)).toFixed(1)}" height="14" rx="7" fill="${K.main}" opacity=".3" stroke="${K.main}" stroke-width="2"/>` + V.ln(X(q.lo), yA - 11, X(q.lo), yA + 11, K.main, 2.4) + V.ln(X(q.hi), yA - 11, X(q.hi), yA + 11, K.main, 2.4) + V.tx(X(q.lo), yA + 24, nd(q.lo), { b: 1, c: K.main, s: 12.5, h: true }) + V.tx(X(q.hi), yA + 24, nd(q.hi), { b: 1, c: K.main, s: 12.5, h: true });
@@ -767,6 +779,371 @@
         trap: `Contingency df is (rows − 1)(columns − 1), not the number of cells − 1. Each expected count is row total × column total ÷ grand total, never taken from the observed cell itself. The test is right-tailed only.`,
         draw(k) {
           return k < 4 ? pctPic(c, p, q, k) : rightPic({ pdf: (x) => st.chi2pdf(x, df), xmax, xlab: `χ² curve if H₀ is true: ${df} degrees of freedom`, label: "Chi-square curve with the rejection region and the test statistic", k, ks: 4, kc: 5, kv: 6, crit: fc, cd: 3, stat: chi, statLabel: `χ² = ${n(chi)}`, rej });
+        },
+      };
+    },
+  });
+  /* =================== Batch 2b-3: proportions, variances, sample size =================== */
+  const pa = (v) => String(+v.toFixed(4)); // a tail area as a table prints it: 0.025, 0.95
+  const dec = (v, m = 4) => n(v, (String(+v.toFixed(m)).split(".")[1] || "").length); // at most m decimals, no trailing zeros
+  const pc = (v) => Math.round(v * 100) + "%";
+
+  /* ---------- one proportion: the z test ---------- */
+  const PCX = [
+    { n: "parts", adj: "defective", who: "A vendor" },
+    { n: "orders", adj: "shipped late", who: "A carrier" },
+    { n: "customers", adj: "satisfied", who: "A survey firm" },
+    { n: "units", adj: "returned", who: "A retailer" },
+    { n: "welds", adj: "rejected at inspection", who: "A fabricator" },
+    { n: "shoppers", adj: "women", who: "A store" }, // the handbook's interval example
+  ];
+  const PPH = { two: "≠", left: "&lt;", right: "&gt;" };
+  const P0S = [0.02, 0.05, 0.08, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9, 0.95];
+  const PCH = ["Yes: both expected counts are at least 5, so the z test applies", "No: an expected count is below 5, so use the exact binomial test"];
+  const zpcalc = (p) => {
+    const ph = T.r(p.x / p.nn, 3), [se, sdp] = sig3(Math.sqrt((p.p0 * (1 - p.p0)) / p.nn)), a = TAILS[p.tail].area(p.alpha), z = (ph - p.p0) / se;
+    return { ph, se, sdp, a, z, zcrit: zc(a), rej: reject(p.tail, z, zc(a)), ztrue: (p.x / p.nn - p.p0) / Math.sqrt((p.p0 * (1 - p.p0)) / p.nn) };
+  };
+  T.add({
+    id: "prop1", ch: 17, title: "One-proportion z test", pg: "pp. 307–311",
+    skill: "Check the np₀ and n(1 − p₀) condition, build the standard error from p₀, compute z and decide.",
+    tab: "Tab the one-proportion statistic with p₀ (not p̂) under the root, and write the np₀ and n(1 − p₀) ≥ 5 rule beside it.",
+    ex: { ci: 0, nn: 500, x: 15, p0: 0.02, tail: "right", alpha: 0.05, want: "z", hb: true },
+    gen: (R) => {
+      const want = R.pick(["z", "z", "decision", "decision", "cond"]);
+      if (want === "cond") {
+        const ok = R.pick([true, false]); // the outcome first, so "use the exact test" turns up as often as "the z test is fine"
+        for (;;) {
+          const ci = R.int(0, 4), p0 = R.pick(P0S), nn = R.pick([20, 25, 30, 40, 50, 60, 80, 100, 125, 200, 250]), m = Math.min(nn * p0, nn * (1 - p0));
+          if (ok ? m >= 8 : m <= 3.5) return { ci, nn, p0, want }; // never a close call at 5
+        }
+      }
+      const tail = R.pick(["two", "two", "left", "right"]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), target = R.pick([true, false]);
+      for (;;) {
+        const ci = R.int(0, 4), p0 = R.pick(P0S), nn = R.pick([100, 125, 200, 250, 500, 1000]); // sizes for which x ÷ n has at most three decimals
+        if (Math.min(nn * p0, nn * (1 - p0)) < 10) continue;
+        const x = Math.round(nn * p0 + R.pick([-3.2, -2.6, -2.1, -1.7, -1.2, -0.6, 0.5, 1.0, 1.5, 1.9, 2.4, 2.9]) * Math.sqrt(nn * p0 * (1 - p0)));
+        if (x < 1 || x > nn - 1) continue;
+        const p = { ci, nn, x, p0, tail, alpha, want }, q = zpcalc(p);
+        if (q.rej !== target) continue;
+        const tight = Math.min(...cutsOf(tail, q.zcrit).map((c) => Math.abs(q.z - c)));
+        if (tight > 0.1 && Math.abs(q.z) > 0.15 && Math.abs(q.z - q.ztrue) <= 0.4 * Math.max(0.015, 0.005 * Math.abs(q.z))) return p; // not a close call, and the rounded SE does not move z
+      }
+    },
+    solve(p) {
+      const c = PCX[p.ci], { nn, p0, want } = p, f2 = (v) => n(v, 2), q0 = T.r(1 - p0, 2), e1 = T.r(nn * p0, 4), e2 = T.r(nn * q0, 4);
+      if (want === "cond") {
+        const ok = e1 >= 5 && e2 >= 5, small = Math.min(e1, e2);
+        return {
+          p, chk: { e1, e2, ok }, ans: ok ? 0 : 1, dp: 0, choices: PCH,
+          story: `You plan a z test of a proportion. ${c.who} says that ${pc(p0)} of its ${c.n} are ${c.adj}, and you can inspect a random sample of ${nn}. Before testing, decide whether the normal approximation behind the z test is acceptable.`,
+          ask: "whether the z test for a proportion can be used", hint: "Choose the statement that matches the check.",
+          steps: [
+            [`The z test treats the count of ${c.adj} ${c.n} as approximately normal. That works only when the expected number of successes and the expected number of failures are each at least 5. Both are counted with the claimed proportion p₀, the value in H₀.`, `np₀ = ${nn} × ${f2(p0)} = ${dec(e1)}`],
+            [`The expected number of failures is the rest of the sample.`, `n(1 − p₀) = ${nn} × ${f2(q0)} = ${dec(e2)}`],
+            [ok ? `Both expected counts are at least 5, so the normal approximation is acceptable and the z test applies.` : `The smaller expected count is below 5, so the normal approximation is not safe. Use the exact binomial test instead.`, `smaller count = ${dec(small)} ${ok ? "≥" : "&lt;"} 5 → ${ok ? "z test applies" : "use the exact binomial test"}`],
+          ],
+          note: `np₀ = ${dec(e1)} · n(1 − p₀) = ${dec(e2)} · ${ok ? "the z test applies" : "use the exact binomial test"}.`,
+          trap: `Count with p₀, the claimed value, not with the sample counts. If either expected count is below 5 the z test is unsafe and the exact binomial test is used. A small p₀ or a p₀ near 1 needs a large sample.`,
+          draw(k) {
+            const cap = 12, big = (v) => `${dec(v)}${v > cap ? " →" : ""}`;
+            const rows = [{ label: "np₀", v: k >= 1 ? Math.min(e1, cap) : null, c: e1 >= 5 ? K.main : K.bad, text: k >= 1 ? big(e1) : undefined }, { label: "n(1 − p₀)", v: k >= 2 ? Math.min(e2, cap) : null, c: e2 >= 5 ? K.main : K.bad, text: k >= 2 ? big(e2) : undefined }];
+            return V.hbars({ rows, max: cap * 1.15, L: 104, R: 70, H: 108, label: "Expected successes and failures against the minimum of 5", over: (g) => V.ln(g.x(5), 6, g.x(5), 84, K.lim, 1.8, "5 4") + V.tx(g.x(5), 102, "minimum 5", { c: K.lim, b: 1, s: 12 }) })
+              + `<p class="trn-cap">${k >= 3 ? (ok ? "Both bars reach the dashed line: the z test applies." : "A bar stops short of the dashed line: use the exact binomial test.") : "Each bar is an expected count if H₀ is true; both must reach the dashed line."}</p>`;
+          },
+        };
+      }
+      const { x, tail, alpha } = p, q = zpcalc(p), { ph, se, sdp, a, z, zcrit: tc, rej } = q, zr = T.r(z, 2);
+      const lim = Math.max(4.5, Math.ceil(Math.abs(z) + 1)), crit = tail === "two" ? `±${n(tc, 3)}` : tail === "left" ? `−${n(tc, 3)}` : n(tc, 3);
+      return {
+        p, chk: { ph, se, sdp, z, zcrit: tc, rej, a, e1, e2 }, ans: want === "z" ? z : rej ? 0 : 1, dp: 2, choices: want === "decision" ? DECIDE : undefined,
+        story: `${c.who} says that ${pc(p0)} of its ${c.n} are ${c.adj}. In a random sample of ${nn}, ${x} are ${c.adj}. You want to know whether the true proportion ${TAILS[tail].word} ${pc(p0)}, at α = ${alpha}.`,
+        ask: want === "z" ? "the test statistic z" : "the conclusion of the test", hint: want === "z" ? "Round to 2 decimals." : "Reject H₀ or fail to reject H₀.",
+        steps: [
+          [`Write the claim as the null hypothesis and the question as the alternative. The ${tail === "two" ? "word “differs” means both tails" : tail === "left" ? "word “lower” puts all of α in the left tail" : "word “higher” puts all of α in the right tail"}.`, `H₀: p = ${f2(p0)}&nbsp;&nbsp; H₁: p ${PPH[tail]} ${f2(p0)}&nbsp;&nbsp; α = ${alpha}`],
+          [`The z test approximates the binomial with a normal curve. That needs at least 5 expected successes and at least 5 expected failures, counted with the claimed p₀.`, `np₀ = ${nn} × ${f2(p0)} = ${dec(e1)} ≥ 5&nbsp;&nbsp; n(1 − p₀) = ${nn} × ${f2(q0)} = ${dec(e2)} ≥ 5`],
+          [`The sample proportion is the count divided by the sample size.`, `p̂ = x ÷ n = ${x} ÷ ${nn} = ${n(ph, 3)}`],
+          [`The standard error is built from the claimed p₀, because the test assumes H₀ is true. (An interval has no claim to use, so it uses p̂.)`, `SE = √(p₀(1 − p₀) ÷ n) = √(${f2(p0)} × ${f2(q0)} ÷ ${nn}) = ${n(se, sdp)}`],
+          [`The z statistic counts how many standard errors the sample proportion is from the claim.`, `z = (p̂ − p₀) ÷ SE = (${n(ph, 3)} − ${f2(p0)}) ÷ ${n(se, sdp)} = ${n(zr)}`],
+          [`Find the critical value in the normal table. There are no degrees of freedom. The tail area is ${tail === "two" ? "α ÷ 2 = " + a : "α = " + a}.`, `z<sub>${a}</sub> = ${n(tc, 3)}&nbsp;&nbsp; rejection region: ${regionOf(tail, tc, "z")}`],
+          [rej ? `The statistic falls inside the rejection region. Reject H₀: at α = ${alpha} the true proportion ${TAILS[tail].word} ${pc(p0)}.` : `The statistic is not in the rejection region. Fail to reject H₀: at α = ${alpha} this sample does not show that the true proportion ${TAILS[tail].word} ${pc(p0)}.`, `${cmpOf(tail, z, tc, "z")} → ${rej ? "reject" : "fail to reject"} H₀`],
+        ],
+        note: `critical ${crit} · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook reaches the same z = 1.60 and a one-tailed p = 0.055. On p. 311 it writes the sample proportion as 15/300; the count is out of 500, so p̂ = 15 ÷ 500 = 0.030." : ""}`,
+        trap: `The test's standard error uses p₀, the claimed value; a confidence interval uses p̂. Check np₀ and n(1 − p₀) with p₀ too: if either is below 5, use the exact binomial test. “Fail to reject H₀” is not “the claim is true”.`,
+        draw(k) {
+          return testPic({
+            pdf: (v) => st.npdf(v), x0: -lim, x1: lim, xticks: TICKS(lim), xf: sg, xlab: "z (standard errors from p₀)", label: "Standard normal curve with the rejection region and the test statistic",
+            hint: "If H₀ is true,\nz follows this curve",
+            cuts: k >= 6 ? cutsOf(tail, tc).map((v) => ({ x: v, label: n(v, 3), a: v < 0 ? "end" : "start" })) : [], shade: k >= 6 ? shadeOf(tail, tc, lim) : [],
+            stat: k >= 5 ? z : undefined, statLabel: `z = ${n(zr)}`, verdict: k >= 7 ? VERD(rej) : null,
+          });
+        },
+      };
+    },
+  });
+
+  /* ---------- one proportion: the confidence interval ---------- */
+  const picalc = (p) => {
+    const ph = T.r(p.x / p.nn, 3), qh = T.r(1 - ph, 3), [se, sdp] = sig3(Math.sqrt((ph * qh) / p.nn)), a = T.r((1 - p.conf) / 2, 4), crit = zc(a), E = T.r(crit * se, 4);
+    return { ph, qh, se, sdp, a, crit, E, lo: T.r(ph - E, 3), hi: T.r(ph + E, 3) };
+  };
+  const PIASK = { lower: "the lower limit of the confidence interval", upper: "the upper limit of the confidence interval", margin: "the margin of error E" };
+  T.add({
+    id: "propci", ch: 17, title: "Confidence interval for a proportion", pg: "pp. 307–311",
+    skill: "Sample proportion, standard error from p̂, the Z value, the margin of error and the two limits.",
+    tab: "Tab the interval p̂ ± Z√[p̂(1 − p̂)/n], and write beside it that the interval uses p̂ where the test uses p₀.",
+    ex: { ci: 5, nn: 175, x: 110, conf: 0.9, want: "lower", hb: true },
+    gen: (R) => {
+      for (;;) {
+        const nn = R.pick([60, 80, 100, 120, 150, 175, 200, 250, 300, 400, 500, 800]), x = Math.round(nn * R.pick([0.08, 0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) * R.pick([0.9, 1, 1.1]));
+        const p = { ci: R.int(0, 5), nn, x, conf: R.pick([0.9, 0.95, 0.95, 0.99]), want: R.pick(["lower", "upper", "margin"]) };
+        if (x < 10 || nn - x < 10) continue;
+        const q = picalc(p);
+        if (q.lo > 0.005 && q.hi < 0.995) return p;
+      }
+    },
+    solve(p) {
+      const c = PCX[p.ci], { nn, x, conf, want } = p, q = picalc(p), { ph, qh, se, sdp, a, crit, E, lo, hi } = q, alpha = T.r(1 - conf, 2), cf = Math.round(conf * 100), dp = want === "margin" ? 4 : 3;
+      return {
+        p, chk: { ph, qh, se, sdp, a, crit, E, lo, hi }, ans: { lower: lo, upper: hi, margin: E }[want], dp,
+        story: `In a random sample of ${nn} ${c.n}, ${x} are ${c.adj}. Build the ${cf}% confidence interval for the true proportion of ${c.n} that are ${c.adj}.`,
+        ask: PIASK[want], hint: `Round to ${dp} decimals.`,
+        steps: [
+          [`The interval is centred on the sample proportion, the count divided by the sample size. ${x} and ${nn - x} are both well above 5, so the normal approximation is reasonable.`, `p̂ = x ÷ n = ${x} ÷ ${nn} = ${n(ph, 3)}`],
+          [`The standard error uses p̂ itself, because an interval has no claimed value. (A test would use p₀.)`, `SE = √(p̂(1 − p̂) ÷ n) = √(${n(ph, 3)} × ${n(qh, 3)} ÷ ${nn}) = ${n(se, sdp)}`],
+          [`${cf}% confidence leaves α = ${alpha} outside the interval, split into α ÷ 2 = ${a} in each tail. Look up the Z value for that tail area.`, `Z<sub>${a}</sub> = ${n(crit, 3)}`],
+          [`The margin of error is that many standard errors.`, `E = Z × SE = ${n(crit, 3)} × ${n(se, sdp)} = ${n(E, 4)}`],
+          [`Go one margin either side of the sample proportion.`, `p̂ − E = ${n(ph, 3)} − ${n(E, 4)} = ${n(lo, 3)}<br>p̂ + E = ${n(ph, 3)} + ${n(E, 4)} = ${n(hi, 3)}`],
+        ],
+        note: `Z ${n(crit, 3)} · E = ${n(E, 4)} · interval ${n(lo, 3)} to ${n(hi, 3)}.${p.hb ? " The handbook prints 0.629 ± 1.645 × 0.0365 = 0.569 to 0.689, the same numbers. Keeping p̂ unrounded (0.62857) gives 0.568 to 0.689: rounding p̂ first moves the lower limit by 0.001." : ""}`,
+        trap: `The interval uses p̂ in the standard error; the test of a claim uses p₀. More confidence or a smaller sample widens the interval, and four times the sample halves it. A 95% interval describes the method, not a 95% chance that this one interval holds p.`,
+        draw(k) {
+          const f2 = G.frame({ W: 460, H: 204, L: 20, R: 20, T: 46, B: 38, x0: Math.max(0, ph - 1.75 * E), x1: Math.min(1, ph + 1.75 * E), y0: 0, y1: 1, yticks: [], xf: (v) => String(+v.toFixed(3)), xlab: "proportion", label: "Confidence interval for a proportion", wide: false });
+          const X = f2.x, yA = 74, yB = 118, yC = 146;
+          let s = f2.open + f2.axes;
+          if (k >= 5) s += `<rect x="${X(lo).toFixed(1)}" y="${yA - 7}" width="${(X(hi) - X(lo)).toFixed(1)}" height="14" rx="7" fill="${K.main}" opacity=".3" stroke="${K.main}" stroke-width="2"/>` + V.ln(X(lo), yA - 11, X(lo), yA + 11, K.main, 2.4) + V.ln(X(hi), yA - 11, X(hi), yA + 11, K.main, 2.4) + V.tx(X(lo), yA + 24, n(lo, 3), { b: 1, c: K.main, s: 12.5, h: true }) + V.tx(X(hi), yA + 24, n(hi, 3), { b: 1, c: K.main, s: 12.5, h: true });
+          s += `<circle cx="${X(ph).toFixed(1)}" cy="${yA}" r="5.5" fill="${K.ink}"/>` + V.tx(X(ph), yA - 15, `p̂ = ${n(ph, 3)}`, { s: 11.5, b: 1, h: true });
+          if (k >= 2) s += V.hspan(f2, ph - se, ph + se, yB, `SE = ${n(se, sdp)}`, K.soft, 1.9, { h: true });
+          if (k >= 4) s += V.hspan(f2, ph - E, ph + E, yC, `E = ${n(crit, 3)} × SE = ${n(E, 4)}`, K.lim, 1.9, { h: true });
+          return s + f2.close;
+        },
+      };
+    },
+  });
+
+  /* ---------- one variance: the χ² test and the interval ---------- */
+  const VCX = [
+    { what: "fill weight of a pouch", u: "g", s0: [0.5, 0.8, 1.2] },
+    { what: "length of a machined shaft", u: "mm", s0: [0.05, 0.08, 0.12] },
+    { what: "handling time of a call", u: "min", s0: [1.5, 2, 2.5] },
+    { what: "thickness of a coating", u: "μm", s0: [2, 3, 4] },
+  ];
+  const VN = [6, 8, 10, 12, 15, 16, 18, 20, 21, 25, 26, 31]; // sample sizes, so df runs from 5 to 30
+  const VM = [0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.5, 1.7, 2]; // the sample sd as a multiple of the claimed sd
+  const V0S = [4, 9, 16, 25, 36, 49, 64, 100], VR = [0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1.1, 1.25, 1.5, 1.8, 2.2, 2.6, 3];
+  const VW = { two: "differs from", right: "is larger than", left: "is smaller than" };
+  const CICH2 = ["Reject H₀: the claimed variance lies outside the interval", "Fail to reject H₀: the claimed variance lies inside the interval"];
+  const vsq = (p) => ({ s2: p.form === "sd" ? T.r(p.s * p.s, 4) : p.s2, v0: p.form === "sd" ? (p.s0 === undefined ? undefined : T.r(p.s0 * p.s0, 4)) : p.v0 }); // the variances, squared from the sds where those are given
+  const vcalc = (p) => {
+    const { s2, v0 } = vsq(p), df = p.nn - 1, chi = (df * s2) / v0, hiA = p.tail === "two" ? p.alpha / 2 : p.alpha, hi = xcrit(hiA, df), lo = xcrit(1 - hiA, df);
+    return { s2, v0, df, chi, hiA, hi, lo, rej: p.tail === "two" ? chi > hi || chi < lo : p.tail === "right" ? chi > hi : chi < lo };
+  };
+  const vgen = (R, ci, form) => { // the sample and claimed spread, in the form the problem is stated in
+    if (form === "sd") { const s0 = R.pick(VCX[ci].s0), s = T.r(s0 * R.pick(VM), 2); return s === s0 ? null : { s0, s }; }
+    const v0 = R.pick(V0S), s2 = Math.round(v0 * R.pick(VR));
+    return s2 < 1 || s2 === v0 ? null : { v0, s2 };
+  };
+  const chiCuts = (lo, hi, xmax, tail) => { // the critical lines of a χ² picture; the left label goes outside its line only when there is room
+    const ppu = 432 / xmax, cuts = [];
+    if (tail !== "right") cuts.push({ x: lo, label: n(lo, 3), a: 14 + lo * ppu > 62 ? "end" : "start" });
+    if (tail !== "left") cuts.push({ x: hi, label: n(hi, 3), a: "start" });
+    return cuts;
+  };
+  const chiShade = (lo, hi, xmax, tail, c) => (tail !== "right" ? [{ a: 0, b: lo, c, op: 0.5 }] : []).concat(tail !== "left" ? [{ a: hi, b: xmax, c, op: 0.5 }] : []);
+
+  T.add({
+    id: "var1", ch: 17, title: "Chi-square test for one variance", pg: "pp. 307–311",
+    skill: "Square the standard deviations if needed, compute χ², look up the right table value for the tail, and decide.",
+    tab: "Tab the statistic (n − 1)s² ÷ σ₀² and the χ² table; mark which column is the area above the value and the df rows you use.",
+    ex: { ci: 0, form: "var", nn: 35, v0: 36, s2: 46, tail: "two", alpha: 0.05, want: "chi", hb: true },
+    gen: (R) => {
+      const want = R.pick(["chi", "chi", "decision", "decision"]), tail = R.pick(["two", "two", "right", "left"]), alpha = R.pick([0.05, 0.05, 0.05, 0.01, 0.1]), target = R.pick([true, false]);
+      for (;;) {
+        const ci = R.int(0, 3), form = R.pick(["var", "sd"]), g = vgen(R, ci, form);
+        if (!g) continue;
+        const p = Object.assign({ ci, form, nn: R.pick(VN), tail, alpha, want }, g), q = vcalc(p);
+        if (q.rej !== target) continue;
+        if ((tail === "two" ? [q.lo, q.hi] : tail === "left" ? [q.lo] : [q.hi]).every((c) => Math.abs(q.chi - c) >= 0.04 * c)) return p; // never a close call
+      }
+    },
+    solve(p) {
+      const c = VCX[p.ci], { nn, tail, alpha, want } = p, sd = p.form === "sd", q = vcalc(p), { s2, v0, df, chi, hiA, hi, lo, rej } = q, off = sd ? 1 : 0, f = (v) => dec(v, 2), u = c.u ? "&nbsp;" + c.u : "";
+      const word = VW[tail], chiS = x2(T.r(chi, 2)), tw = tail === "two"; // chi as a person rounds it: an exact tie such as 91.875 goes up
+      const cmp = tw ? (chi > hi ? `χ² = ${chiS} &gt; ${n(hi, 3)}` : chi < lo ? `χ² = ${chiS} &lt; ${n(lo, 3)}` : `${n(lo, 3)} ≤ χ² = ${chiS} ≤ ${n(hi, 3)}`) : tail === "right" ? `χ² = ${chiS} ${chi > hi ? "&gt;" : "≤"} ${n(hi, 3)}` : `χ² = ${chiS} ${chi < lo ? "&lt;" : "≥"} ${n(lo, 3)}`;
+      const claim = sd ? `H₀: σ = ${f(p.s0)}${u}&nbsp;&nbsp; H₁: σ ${PPH[tail]} ${f(p.s0)}${u}&nbsp;&nbsp; α = ${alpha}` : `H₀: σ² = ${v0}&nbsp;&nbsp; H₁: σ² ${PPH[tail]} ${v0}&nbsp;&nbsp; α = ${alpha}`;
+      const steps = [[`The claim is about spread, so the test is a χ² test on the variance. ${tw ? "The word “differs” means both tails." : tail === "right" ? "“Larger” puts all of α in the right tail." : "“Smaller” puts all of α in the left tail."}`, claim]];
+      if (sd) steps.push([`The formula works on variances, not standard deviations. Square both.`, `s² = ${f(p.s)}² = ${dec(s2)}&nbsp;&nbsp; σ₀² = ${f(p.s0)}² = ${dec(v0)}`]);
+      steps.push([`The degrees of freedom are one less than the sample size.`, `df = n − 1 = ${nn} − 1 = ${df}`]);
+      steps.push([`The statistic compares the sample variance with the claimed one, scaled by the degrees of freedom.`, `χ² = (n − 1)s² ÷ σ₀² = ${df} × ${dec(s2)} ÷ ${dec(v0)} = ${chiS}`]);
+      steps.push(tw ? [`Both tails count, and the χ² curve is not symmetric, so two different table values are needed: the one with area α ÷ 2 = ${pa(hiA)} above it (upper) and the one with area 1 − α ÷ 2 = ${pa(1 - hiA)} above it (lower).`, `χ²<sub>${pa(1 - hiA)}, ${df}</sub> = ${n(lo, 3)}&nbsp;&nbsp; χ²<sub>${pa(hiA)}, ${df}</sub> = ${n(hi, 3)}<br>rejection region: χ² &lt; ${n(lo, 3)} or χ² &gt; ${n(hi, 3)}`]
+        : tail === "right" ? [`Only a large χ² counts against H₀. Look up the value with area α = ${pa(hiA)} above it, on ${df} degrees of freedom.`, `χ²<sub>${pa(hiA)}, ${df}</sub> = ${n(hi, 3)}&nbsp;&nbsp; rejection region: χ² &gt; ${n(hi, 3)}`]
+        : [`Only a small χ² counts against H₀. The table gives areas to the right, so look up the value with area 1 − α = ${pa(1 - hiA)} above it.`, `χ²<sub>${pa(1 - hiA)}, ${df}</sub> = ${n(lo, 3)}&nbsp;&nbsp; rejection region: χ² &lt; ${n(lo, 3)}`]);
+      steps.push([rej ? `The statistic falls inside the rejection region. Reject H₀: at α = ${alpha} the true ${sd ? "standard deviation" : "variance"} ${word} the claim.` : `The statistic is not in the rejection region. Fail to reject H₀: at α = ${alpha} this sample does not show that the true ${sd ? "standard deviation" : "variance"} ${word} the claim.`, `${cmp} → ${rej ? "reject" : "fail to reject"} H₀`]);
+      const ks = 3 + off, kc = 4 + off, kv = 5 + off;
+      return {
+        p, chk: { s2, v0, df, chi, hiA, hi, lo, rej }, ans: want === "chi" ? chi : rej ? 0 : 1, dp: 2, choices: want === "decision" ? DECIDE : undefined,
+        story: sd ? `A process for the ${c.what} is claimed to have a standard deviation of ${f(p.s0)}${u}. A random sample of ${nn} gives a sample standard deviation of ${f(p.s)}${u}. At α = ${alpha}, test whether the true standard deviation ${word} the claim.`
+          : `The variance of the ${c.what} is claimed to be σ₀² = ${v0}. A random sample of ${nn} gives s² = ${s2}. At α = ${alpha}, test whether the true variance ${word} the claim.`,
+        ask: want === "chi" ? "the test statistic χ²" : "the conclusion of the test", hint: want === "chi" ? "Round to 2 decimals." : "Reject H₀ or fail to reject H₀.", steps,
+        note: `χ² = ${chiS} on ${df} df · ${tw ? `critical ${n(lo, 3)} and ${n(hi, 3)}` : tail === "left" ? `critical ${n(lo, 3)}` : `critical ${n(hi, 3)}`} · ${rej ? "reject H₀" : "fail to reject H₀"}.${p.hb ? " The handbook’s p = 0.257 is the two-sided p-value (2 × 0.1286), which agrees with this decision." : ""}`,
+        trap: `The χ² curve is not symmetric, so a two-sided test needs two different table values. The formula uses variances: if you are given s, square it (and σ₀) first. A left-tailed test looks up the area 1 − α, because the table lists areas to the right.`,
+        draw(k) {
+          const xmax = Math.max(chi * 1.2, (tail === "left" ? lo : hi) * 1.3, df + 3.5 * Math.sqrt(2 * df));
+          return testPic({
+            pdf: (v) => (v <= 0 ? 0 : st.chi2pdf(v, df)), x0: 0, x1: xmax, xticks: G.nice(0, xmax, 7), xf: (v) => String(v), xlab: `χ² curve if H₀ is true: ${df} degrees of freedom`, label: "Chi-square curve with the rejection regions and the test statistic",
+            cuts: k >= kc ? chiCuts(lo, hi, xmax, tail) : [], shade: k >= kc ? chiShade(lo, hi, xmax, tail, K.bad) : [],
+            stat: k >= ks ? chi : undefined, statLabel: `χ² = ${chiS}`, verdict: k >= kv ? VERD(rej) : null,
+          });
+        },
+      };
+    },
+  });
+
+  const vicalc = (p) => {
+    const { s2, v0 } = vsq(p), df = p.nn - 1, a = T.r((1 - p.conf) / 2, 4), xu = xcrit(a, df), xl = xcrit(1 - a, df), num = T.r(df * s2, 4), L = sigf(num / xu, 4), H = sigf(num / xl, 4);
+    return { s2, v0, df, a, xu, xl, num, lo: L[0], lod: L[1], hi: H[0], hid: H[1] };
+  };
+  T.add({
+    id: "varci", ch: 17, title: "Confidence interval for a variance", pg: "pp. 307–311",
+    skill: "The two χ² table values, the numerator (n − 1)s², and the two limits of an interval that is not symmetric.",
+    tab: "Tab the two limits: (n − 1)s² ÷ χ²(upper) is the lower limit and (n − 1)s² ÷ χ²(lower) is the upper limit; note the table lists areas to the right.",
+    ex: { ci: 0, form: "var", nn: 35, s2: 46, conf: 0.9, want: "lower", hb: true },
+    gen: (R) => {
+      const want = R.pick(["lower", "upper", "decision", "decision"]), inside = R.pick([true, false]);
+      for (;;) {
+        const ci = R.int(0, 3), form = R.pick(["var", "sd"]), conf = R.pick([0.9, 0.95, 0.95, 0.99]), nn = R.pick(VN);
+        let p;
+        if (form === "sd") { const s = T.r(R.pick(VCX[ci].s0) * R.pick(VM), 2); p = { ci, form, nn, conf, want, s }; if (want === "decision") p.s0 = T.r(s * R.pick([0.55, 0.65, 0.8, 0.9, 1.1, 1.25, 1.4, 1.6, 1.9, 2.2]), 2); }
+        else { p = { ci, form, nn, conf, want, s2: R.pick([12, 18, 25, 30, 40, 46, 55, 72, 90]) }; if (want === "decision") p.v0 = Math.round(p.s2 * R.pick([0.3, 0.4, 0.5, 0.6, 0.8, 0.9, 1.1, 1.3, 1.6, 2, 2.5, 3.2, 4])); }
+        if (want !== "decision") return p;
+        const q = vicalc(p);
+        if (!(q.v0 > 0) || (q.v0 > q.lo && q.v0 < q.hi) !== inside) continue;
+        if (Math.abs(q.v0 - q.lo) >= 0.06 * q.lo && Math.abs(q.v0 - q.hi) >= 0.06 * q.hi) return p; // never a close call
+      }
+    },
+    solve(p) {
+      const c = VCX[p.ci], { nn, conf, want } = p, sd = p.form === "sd", dc = want === "decision", q = vicalc(p), { s2, v0, df, a, xu, xl, num, lo, lod, hi, hid } = q, off = sd ? 1 : 0, f = (v) => dec(v, 2), u = c.u ? "&nbsp;" + c.u : "";
+      const alpha = T.r(1 - conf, 2), cf = Math.round(conf * 100), inside = dc && v0 > lo && v0 < hi, sq = (v) => { const [r, d] = sigf(Math.sqrt(v), 3); return n(r, d); };
+      const steps = [];
+      if (sd) steps.push([`The formula works on variances, not standard deviations. Square ${dc ? "both" : "it"}.`, `s² = ${f(p.s)}² = ${dec(s2)}${dc ? `&nbsp;&nbsp; σ₀² = ${f(p.s0)}² = ${dec(v0)}` : ""}`]);
+      steps.push([`The degrees of freedom are one less than the sample size.`, `df = n − 1 = ${nn} − 1 = ${df}`]);
+      steps.push([`${cf}% confidence leaves α = ${alpha}, split into α ÷ 2 = ${pa(a)} in each tail. The χ² curve is not symmetric, so the table gives two different values: the larger has area ${pa(a)} above it, the smaller has area ${pa(1 - a)} above it.`, `χ²<sub>${pa(a)}, ${df}</sub> = ${n(xu, 3)}&nbsp;&nbsp; χ²<sub>${pa(1 - a)}, ${df}</sub> = ${n(xl, 3)}`]);
+      steps.push([`Both limits share the same numerator.`, `(n − 1)s² = ${df} × ${dec(s2)} = ${dec(num)}`]);
+      steps.push([`Divide by the larger χ² value to get the lower limit.`, `lower = ${dec(num)} ÷ ${n(xu, 3)} = ${n(lo, lod)}`]);
+      steps.push([`Divide by the smaller χ² value to get the upper limit. The interval is not symmetric around s².`, `upper = ${dec(num)} ÷ ${n(xl, 3)} = ${n(hi, hid)}`]);
+      if (dc) steps.push([inside ? `The claimed variance ${dec(v0)} lies inside the interval, so the data do not rule it out. A two-sided test at α = ${alpha} fails to reject H₀: σ² = ${dec(v0)}.` : `The claimed variance ${dec(v0)} lies outside the interval, so the data rule it out. A two-sided test at α = ${alpha} rejects H₀: σ² = ${dec(v0)}.`, `${dec(v0)} is ${inside ? "inside" : "outside"} (${n(lo, lod)}, ${n(hi, hid)}) → ${inside ? "fail to reject" : "reject"} H₀`]);
+      const kT = 2 + off, kI = 3 + off, kL = 4 + off, kU = 5 + off, kV = 6 + off;
+      return {
+        p, chk: { s2, v0, df, a, xu, xl, num, lo, hi, inside }, ans: dc ? (inside ? 1 : 0) : want === "lower" ? lo : hi, dp: want === "lower" ? lod : hid, choices: dc ? CICH2 : undefined,
+        story: sd ? `From ${nn} measurements of the ${c.what}, the sample standard deviation is ${f(p.s)}${u}. ${dc ? `Build the ${cf}% confidence interval for the variance and use it to test the claim that the true standard deviation is ${f(p.s0)}${u}.` : `Build the ${cf}% confidence interval for the variance.`}`
+          : `From ${nn} measurements of the ${c.what}, the sample variance is s² = ${s2}. ${dc ? `Build the ${cf}% confidence interval for σ² and use it to test the claim that σ² = ${v0}.` : `Build the ${cf}% confidence interval for the variance σ².`}`,
+        ask: dc ? `the conclusion of the two-sided test at α = ${alpha}` : `the ${want} limit of the ${cf}% confidence interval for σ²`, hint: dc ? "Choose the conclusion that the interval supports." : `Round to ${want === "lower" ? lod : hid} decimals.`, steps,
+        note: `χ² ${n(xu, 3)} and ${n(xl, 3)} · (n − 1)s² = ${dec(num)} · interval ${n(lo, lod)} to ${n(hi, hid)}. For limits on σ itself, take square roots: ${sq(lo)} to ${sq(hi)}${sd ? u : ""}.${p.hb ? " The handbook’s 90% interval is 32.18 to 72.21: it uses the table values 48.60 and 21.66. With 21.664 the upper limit is 72.19. At 95% the limits are 30.10 and 78.97, which the handbook rounds to 30.1 and 79.0; 36 is inside every one of them." : ""}`,
+        trap: `The larger χ² value goes under the lower limit and the smaller χ² value under the upper limit, so the interval is not symmetric around s². Use variances in the formula (square s first), and take square roots only at the end for σ.`,
+        draw(k) {
+          if (k < kI) {
+            const xmax = Math.max(xu * 1.3, df + 3.5 * Math.sqrt(2 * df));
+            return testPic({
+              pdf: (v) => (v <= 0 ? 0 : st.chi2pdf(v, df)), x0: 0, x1: xmax, xticks: G.nice(0, xmax, 7), xf: (v) => String(v), xlab: `χ² curve: ${df} degrees of freedom`, label: "Chi-square curve with the two table values for the interval",
+              hint: `The two table values cut\n${pa(a)} off each tail`, cuts: k >= kT ? chiCuts(xl, xu, xmax, "two") : [], shade: k >= kT ? chiShade(xl, xu, xmax, "two", K.lim) : [],
+            });
+          }
+          const lo0 = dc ? Math.min(lo, v0) : lo, hi0 = dc ? Math.max(hi, v0) : hi, x0 = Math.max(0, lo0 * 0.6), x1 = hi0 * 1.12;
+          const f2 = G.frame({ W: 460, H: 190, L: 20, R: 20, T: 46, B: 38, x0, x1, y0: 0, y1: 1, yticks: [], xticks: G.nice(x0, x1, 6), xf: (v) => String(+v.toPrecision(3)), xlab: "variance σ²", label: "Confidence interval for a variance", wide: false });
+          const X = f2.x, yA = 80, edge = (x, half) => (x - half < 6 ? "start" : x + half > f2.W - 6 ? "end" : "middle");
+          let s = f2.open + f2.axes;
+          if (dc) {
+            const lab = [{ x: X(s2), y: yA - 15, s: 11.5, t: `s² = ${dec(s2)}` }]; // the labels the claim line must not run through
+            if (k >= kL) lab.push({ x: X(lo), y: yA + 24, s: 12.5, t: n(lo, lod) });
+            if (k >= kU) lab.push({ x: X(hi), y: yA + 24, s: 12.5, t: n(hi, hid) });
+            const xm = X(v0);
+            s += GAPLN(xm, f2.T - 10, f2.B, lab, K.lim, 1.8) + V.tx(xm, f2.T - 30, `claim σ₀² = ${dec(v0)}`, { c: K.lim, b: 1, s: 12, a: edge(xm, 76) });
+            if (k >= kV) s += V.tx(xm, f2.T - 16, inside ? "inside → fail to reject H₀" : "outside → reject H₀", { c: inside ? K.ink : K.bad, b: 1, s: 12, a: edge(xm, 76) });
+          }
+          if (k >= kU) s += `<rect x="${X(lo).toFixed(1)}" y="${yA - 7}" width="${(X(hi) - X(lo)).toFixed(1)}" height="14" rx="7" fill="${K.main}" opacity=".3" stroke="${K.main}" stroke-width="2"/>`;
+          if (k >= kL) s += V.ln(X(lo), yA - 11, X(lo), yA + 11, K.main, 2.4) + V.tx(X(lo), yA + 24, n(lo, lod), { b: 1, c: K.main, s: 12.5, h: true });
+          if (k >= kU) s += V.ln(X(hi), yA - 11, X(hi), yA + 11, K.main, 2.4) + V.tx(X(hi), yA + 24, n(hi, hid), { b: 1, c: K.main, s: 12.5, h: true });
+          return s + `<circle cx="${X(s2).toFixed(1)}" cy="${yA}" r="5.5" fill="${K.ink}"/>` + V.tx(X(s2), yA - 15, `s² = ${dec(s2)}`, { s: 11.5, b: 1, h: true }) + f2.close;
+        },
+      };
+    },
+  });
+
+  /* ---------- sample size ---------- */
+  const NCX = [
+    { what: "hourly load handled at a shipyard", u: "tons", s: [25, 30, 35, 40], E: [5, 8, 10], d: [15, 20, 25] }, // the handbook’s σ = 35 tons
+    { what: "breaking strength of a cable", u: "N", s: [18, 24, 30], E: [4, 6, 8], d: [12, 15, 20] },
+    { what: "fill volume of a bottle", u: "ml", s: [2.5, 4, 6], E: [0.5, 1, 1.5], d: [2, 3, 4] },
+    { what: "cycle time of an order", u: "min", s: [1.5, 2, 3], E: [0.25, 0.5, 1], d: [1, 1.5, 2] },
+    { what: "tensile strength of a weld", u: "MPa", s: [12, 15, 20], E: [3, 4, 5], d: [8, 10, 12] },
+  ];
+  const nsg = (v) => { const r = +v.toFixed(4); return n(r, Math.max(2, (String(r).split(".")[1] || "").length)); }; // up to four decimals, at least two
+  const nscalc = (p) => {
+    const est = p.kind === "est", a = est ? T.r((1 - p.conf) / 2, 4) : T.r(p.alpha / 2, 4), za = zc(a), beta = est ? 0 : T.r(1 - p.power, 4), zb = est ? 0 : zc(beta), zs = T.r(za + zb, 3), g = est ? p.E : p.delta;
+    const ratio = T.r((zs * p.sigma) / g, 4), raw = ratio * ratio, rawx = ((zs * p.sigma) / g) ** 2;
+    return { a, za, beta, zb, zs, g, ratio, raw, nup: Math.ceil(raw - 1e-9), nupx: Math.ceil(rawx - 1e-9) };
+  };
+  T.add({
+    id: "nsize", ch: 17, title: "Sample size", pg: "pp. 299–302",
+    skill: "Z from the confidence level (or Z for α and for power), the ratio, the square, and always rounding up.",
+    tab: "Tab n = (Zσ ÷ E)² with Z for 90%, 95% and 99% written beside it (1.645, 1.960, 2.576), and write “round UP” in the margin.",
+    ex: { ci: 0, kind: "est", conf: 0.95, sigma: 35, E: 10, hb: true },
+    gen: (R) => {
+      const kind = R.pick(["est", "est", "pow"]), low = R.pick([true, true, false]); // most draws have a decimal below .5, where rounding to the nearest would go wrong
+      for (;;) {
+        const ci = R.int(0, 4), c = NCX[ci];
+        const p = kind === "est" ? { ci, kind, conf: R.pick([0.9, 0.95, 0.95, 0.99]), sigma: R.pick(c.s), E: R.pick(c.E) } : { ci, kind, alpha: R.pick([0.05, 0.05, 0.01]), power: R.pick([0.8, 0.9, 0.9, 0.95]), sigma: R.pick(c.s), delta: R.pick(c.d) };
+        const q = nscalc(p), fr = q.raw - Math.floor(q.raw);
+        if (q.nup >= 4 && q.nup <= (kind === "est" ? 160 : 90) && q.nup === q.nupx && fr >= 0.05 && fr <= 0.95 && fr < 0.5 === low) return p; // the integer is the same whether or not the ratio is rounded
+      }
+    },
+    solve(p) {
+      const c = NCX[p.ci], est = p.kind === "est", q = nscalc(p), { a, za, beta, zb, zs, g, ratio, raw, nup } = q, f = (v) => dec(v, 2), u = "&nbsp;" + c.u, sigma = p.sigma, down = Math.floor(raw), nearer = raw - down < 0.5, raw2 = T.r(raw, 2);
+      const cf = est ? Math.round(p.conf * 100) : 0, alpha = est ? T.r(1 - p.conf, 2) : p.alpha, gs = est ? "E" : "δ";
+      const steps = [
+        [est ? `The sample size comes from the margin of error you can tolerate: E = Zσ ÷ √n, solved for n. σ is the process standard deviation and E is the half-width you want (or the shift to detect), not the process mean.` : `The sample size must protect against false alarms (α) and still detect the shift you care about (power). σ is the process standard deviation and δ is the smallest shift worth detecting.`, `σ = ${f(sigma)}${u}&nbsp;&nbsp; ${gs} = ${f(g)}${u}`],
+        [est ? `${cf}% confidence leaves α = ${alpha} in the two tails, ${pa(a)} in each. Look up Z for that tail area.` : `A two-sided test at α = ${alpha} puts ${pa(a)} in each tail. Look up Z for that tail area.`, `Z<sub>${pa(a)}</sub> = ${n(za, 3)}`],
+      ];
+      if (!est) steps.push([`A power of ${p.power} means β = 1 − power = ${pa(beta)} is the chance of missing the shift. Look up Z for the tail area β.`, `β = 1 − ${p.power} = ${pa(beta)}&nbsp;&nbsp; Z<sub>${pa(beta)}</sub> = ${n(zb, 3)}`]);
+      steps.push([est ? `Multiply Z by σ and divide by E.` : `Add the two Z values, multiply by σ and divide by δ.`, est ? `Zσ ÷ E = ${n(za, 3)} × ${f(sigma)} ÷ ${f(g)} = ${nsg(ratio)}` : `(Z<sub>${pa(a)}</sub> + Z<sub>${pa(beta)}</sub>)σ ÷ δ = (${n(za, 3)} + ${n(zb, 3)}) × ${f(sigma)} ÷ ${f(g)} = ${nsg(ratio)}`]);
+      steps.push([`Square the ratio. This is the sample size before rounding.`, `n = (${est ? "Zσ ÷ E" : "(Z + Z)σ ÷ δ"})² = ${nsg(ratio)}² = ${n(raw2, 2)}`]);
+      steps.push([nearer ? `Always round up. Rounding to the nearest whole number would give ${down}, which is too small: with ${down} readings the margin would still be wider than the target.` : `Always round up to the next whole number. Here ordinary rounding gives the same answer, but the rule is “up”, never “nearest”.`, `${n(raw2, 2)} → n = ${nup}`]);
+      const kt = 1, kc = est ? 2 : 3, kr = est ? 4 : 5, ku = est ? 5 : 6; // the steps at which the target, the curve, the unrounded n and the rounded n appear
+      return {
+        p, chk: { a, za, beta, zb, zs, ratio, raw, nup }, ans: nup, dp: 0, tol: 0.4,
+        story: est ? `You will take readings of the ${c.what} to estimate its mean. From long experience σ = ${f(sigma)}${u}. How many readings are needed to estimate the mean to within ±${f(g)}${u} with ${cf}% confidence?`
+          : `You will test whether the mean ${c.what} has shifted. From long experience σ = ${f(sigma)}${u}. The test is two-sided at α = ${alpha}, and you want a power of ${p.power} to detect a shift of ${f(g)}${u}. How many readings are needed?`,
+        ask: "the number of readings needed", hint: "Round up to a whole number.", steps,
+        note: est ? `Z ${n(za, 3)} · (Zσ ÷ E)² = ${n(raw2, 2)} → ${nup} readings.${p.hb ? " The handbook prints 470.59; that is an arithmetic slip, since 3.8416 × 1225 ÷ 100 = 47.06. Its text then switches to 8 tons, which would need (1.96 × 35 ÷ 8)² = 73.5, so 74." : ""}`
+          : `Z ${n(za, 3)} + Z ${n(zb, 3)} = ${n(zs, 3)} · [(Z + Z)σ ÷ δ]² = ${n(raw2, 2)} → ${nup} readings.`,
+        trap: est ? `Always round up: 47.06 means 48, because 47 readings leave the margin slightly too wide. E is the margin you can tolerate, not the process mean, and it is squared: halving E means four times the readings.`
+          : `Both Z values go in: Z for α ÷ 2 (two-sided) and Z for β. Always round up. A higher power or a smaller shift δ needs more readings; halving δ means four times the readings.`,
+        draw(k) {
+          const yv = est ? (v) => (za * sigma) / Math.sqrt(v) : (v) => st.ncdf((g * Math.sqrt(v)) / sigma - za), tk = G.nice(0, 2 * nup, 6), nmax = tk[tk.length - 1], target = est ? g : p.power;
+          const ymax = est ? 2.4 * g : 1, yt = est ? G.nice(0, ymax, 4).filter((v) => v <= ymax) : [0, 0.2, 0.4, 0.6, 0.8, 1];
+          const f2 = G.frame({ W: 460, H: 236, L: 46, R: 22, T: 40, B: 46, x0: 0, x1: nmax, y0: 0, y1: ymax, xticks: tk, yticks: yt, xf: (v) => String(v), yf: (v) => String(v), xlab: "sample size n", ylab: est ? `margin of error E (${c.u})` : "power", label: est ? "Margin of error against sample size" : "Power against sample size", wide: false });
+          const X = f2.x, Y = f2.y;
+          let s = f2.open + f2.axes;
+          if (k >= kt) s += V.ln(f2.L, Y(target), f2.R, Y(target), K.lim, 1.8, "5 4") + V.tx(f2.R - 4, Y(target) + (est ? -7 : 16), est ? `target E = ${f(g)}` : `target power ${p.power}`, { c: K.lim, b: 1, s: 12, a: "end", h: true });
+          if (k >= kc) {
+            let d = "";
+            for (let i = 0; i <= 120; i++) { const v = 0.05 + (i / 120) * (nmax - 0.05), y = yv(v); if (y <= ymax * 1.001) d += `${d ? "L" : "M"}${X(v).toFixed(1)},${Y(y).toFixed(1)}`; }
+            s += `<path d="${d}" fill="none" stroke="${K.main}" stroke-width="2.4"/>`;
+          }
+          const ly = est ? f2.T + 12 : f2.B - 40, lx = f2.R - 124;
+          if (k >= kr) s += `<circle cx="${X(raw).toFixed(1)}" cy="${Y(target).toFixed(1)}" r="7.2" fill="#fff" stroke="${K.ink}" stroke-width="2.2"/><circle cx="${lx}" cy="${ly}" r="6" fill="#fff" stroke="${K.ink}" stroke-width="2.2"/>` + V.tx(lx + 11, ly + 4, `n = ${n(raw2, 2)}`, { s: 12, b: 1, a: "start", h: true });
+          if (k >= ku) s += `<circle cx="${X(nup).toFixed(1)}" cy="${Y(yv(nup)).toFixed(1)}" r="4.6" fill="${K.ink}"/><circle cx="${lx}" cy="${ly + 18}" r="4.2" fill="${K.ink}"/>` + V.tx(lx + 11, ly + 22, `round up: ${nup}`, { s: 12, b: 1, a: "start", h: true });
+          return s + f2.close;
         },
       };
     },

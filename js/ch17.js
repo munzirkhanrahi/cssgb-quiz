@@ -21,6 +21,7 @@ G.chapter({
       id: "power", title: "Sample size, power and practical significance", bok: "IV.B.1", level: "Apply", hy: true, pages: "299–302",
       html: `
         <p>Sample size depends on α, β, the smallest difference worth detecting, and σ. Power rises when n, the difference δ, or α increases, and when σ falls. A power of 0.80 is the usual minimum; 0.90 or more where the risk is high.</p>
+        ${G.w("tr-nsize")}
         ${G.w("ssize")}
         ${G.w("power")}
         ${G.flag(`<p>Three slips on pp. 299–300. (1) The shipyard sample size: (1.96 × 35 ÷ 10)² = <b>47.06 → 48</b>, not 470.59 — and E is the shift to detect, not “the process mean”. The text also switches from 10 to 8 tons (which would need 74). (2) “If the p-value is greater than α, the p-value is not significant enough to conclude that the null hypothesis is true” — no p-value ever concludes H₀ is true. (3) Power 0.8 is described as “an 80% likelihood to identify a significant difference when one truly exists, and a 20% likelihood it will incorrectly identify a significant difference when the difference does not exist.” The 20% is <b>β — missing a real difference</b>. Falsely finding one is α.</p>`)}
@@ -68,6 +69,8 @@ G.chapter({
       id: "varprop", title: "Tests and intervals for variances and proportions", bok: "IV.B.2", level: "Analyze", pages: "307–311",
       html: `
         <p><b>One variance (χ²).</b> 35 parts with s² = 46; is σ² = 36? χ² = 34 × 46 ÷ 36 = 43.44, df 34, p = 0.257 → fail to reject. The 95% CI for σ² is (30.1, 79.0) — it contains 36. The interval isn't symmetric: (n − 1)s² ÷ χ²<sub>upper</sub> to (n − 1)s² ÷ χ²<sub>lower</sub>. At 90%: 1,564 ÷ 48.60 to 1,564 ÷ 21.66 = 32.18 to 72.21.</p>
+        ${G.w("tr-var1")}
+        ${G.w("tr-varci")}
         ${G.w("vartest")}
         <p><b>One proportion.</b> The Z approximation needs np₀ and n(1 − p₀) of at least 5; otherwise use the exact binomial. A confidence interval uses p̂: p̂ ± Z√[p̂(1 − p̂)/n].</p>
         ${G.table(["Example", "Result"], [
@@ -75,8 +78,10 @@ G.chapter({
           ["Female shoppers: 110 of 175, 90% CI", "0.629 ± 1.645 × 0.0365 = 0.569 to 0.689"],
           ["Vendor claims ≤ 2% defective; 15 of 500 found", "Z = (0.03 − 0.02) ÷ √(0.02 × 0.98/500) = 1.60 &lt; 1.645 (p = 0.055) → fail to reject"]
         ])}
+        ${G.w("tr-prop1")}
+        ${G.w("tr-propci")}
         ${G.w("proptest")}
-        ${G.flag(`<p>p. 311 writes p′ = 15/<b>300</b> = 0.03; it's 15/500. And the variance and supplier examples conclude “there is no difference between the two processes” and “no difference between suppliers” — both are fail-to-reject results, not proof of equality.</p>`)}`
+        ${G.flag(`<p>p. 311 writes p′ = 15/<b>300</b> = 0.03; it's 15/500. And the variance and supplier examples conclude “there is no difference between the two processes” and “no difference between suppliers” — both are fail-to-reject results, not proof of equality.</p><p>Supplier B's exact p = 0.130 checks out, but only under one convention: it adds the tails at equal distance from the expected count of 10 (X ≤ 5 or X ≥ 15: 0.0576 + 0.0726). Scipy's default (every outcome no more likely than 15 defectives) gives 0.096, and doubling the one-sided tail gives 0.145. All three fail to reject at α = 0.05.</p>`)}`
     },
     {
       id: "two", title: "Two-sample, paired and F tests", bok: "IV.B.2", level: "Analyze", hy: true, pages: "312–317",
