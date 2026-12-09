@@ -62,6 +62,7 @@ G.chapter({
         ${G.w("sodscale")}
         <div class="formula">RPN = S × O × D (range 1–1,000)</div>&nbsp;&nbsp;<div class="formula">Criticality = S × O</div>
         <p>Figure 3.6: 2 × 8 × 10 = 160; 10 × 5 × 2 = 100; 8 × 2 × 9 = 144. A Pareto of RPNs shows where to act first; some industries put severity ahead of RPN.</p>
+        ${G.w("tr-rpncalc")}
         ${G.w("rpnlab")}
         <div class="grid2">
           <div class="card"><h4>Do</h4><ul class="small"><li>Train the team first; always use a team</li><li>Ask customers how they will use the product</li><li>Standardize scales for your business</li><li>Brainstorm even rare failure modes</li><li><b>Equal RPNs: escalate the higher severity</b></li><li>Reassess after action; add new risks</li></ul></div>

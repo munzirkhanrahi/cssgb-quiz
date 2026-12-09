@@ -59,7 +59,7 @@
         story: `The ${c.name} is normally distributed with mean μ = ${mu} ${c.u} and standard deviation σ = ${sd} ${c.u}.`,
         ask, hint: "Give the probability to 4 decimals (0 to 1).",
         steps,
-        note: `z = ${zs(zr1)}${btw ? " and " + zs(zr2) : ""} · about ${(ans * 100).toFixed(1)}% of all values fall in the shaded area`,
+        note: `z = ${zs(zr1)}${btw ? " and " + zs(zr2) : ""} · about ${n(T.r(ans * 100, 1), 1)}% of all values fall in the shaded area`,
         trap: kind === "lt" && zr1 < 0 ? `A table of right-hand areas shows more than 0.5 for a negative z. Sketch the curve and ask whether your answer should be small or large before you trust it.`
           : `Sketch the bell and shade what the question asks about before you open the table. If your answer disagrees with the picture (a “tail” bigger than 0.5, a middle slice bigger than the whole), the table's direction is the likely culprit.`,
         draw(k) {

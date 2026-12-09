@@ -350,7 +350,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--belt); }
 .feedback.good { color: var(--belt-deep); font-weight: 600; }
 .feedback.bad { color: var(--ooc); font-weight: 600; }
 
-.sort-list { display: grid; gap: .5rem; }
+.sort-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .sort-item { background: var(--raise); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: .6rem .75rem; }
 .sort-item p { margin: 0 0 .45rem; }
 .sort-item.ok { border-color: var(--belt); }

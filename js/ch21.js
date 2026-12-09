@@ -34,6 +34,7 @@ G.chapter({
           <div class="card"><h4>Standard work</h4><p>Cycle time, takt time, task sequence and minimum parts on hand — the <b>baseline for improvement</b>. Built with three charts: production capacity chart, standardized work combination table, standardized work analysis chart.</p></div>
           <div class="card"><h4>Visual factory, kaizen, TPM</h4><p>Make status visible; improve in small steps or a blitz; keep equipment reliable (Chapters 21 and 24).</p></div>
         </div>
+        ${G.w("tr-leadtime")}
         ${G.w("littles")}
         ${G.w("fives")}
         ${G.w("leanpick")}
@@ -63,6 +64,7 @@ G.chapter({
       html: `
         <div class="formula">Takt time = available work time ÷ customer demand</div>
         <p>Takt (German for pace or beat) is the heartbeat of the process — a measure of <b>customer demand</b>. Example: 480 minutes ÷ 160 units = 3 minutes per unit, so every step must take 3 minutes or less to avoid a backlog. Match process (cycle) time to takt as closely as possible.</p>
+        ${G.w("tr-takttime")}
         ${G.w("takt")}
         ${G.trap(`<p><b>Takt time is set by demand; cycle time is set by the process.</b> A distractor will define takt as how long a station takes. And the ideal balance puts each downstream step slightly faster than the one before it.</p>`)}
         ${G.tab(`<p>p. 376: box the takt formula with the 480 ÷ 160 = 3 example.</p>`)}`

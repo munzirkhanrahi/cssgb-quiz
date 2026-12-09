@@ -74,7 +74,9 @@ G.chapter({
         ${G.w("gantt")}
         <h3>Critical path method and PERT</h3>
         <p>In current software PERT and CPM have essentially merged. The <b>critical path</b> is the path from start to finish that takes the <b>most</b> time; its length is the project duration. Delay anything on it and the whole project slips. The only way to finish sooner is to shorten at least one critical activity, usually by adding resources — <b>crashing</b>.</p>
+        ${G.w("tr-cpmcalc")}
         ${G.w("cpm")}
+        ${G.w("tr-pertcalc")}
         ${G.w("pert")}
         <h3>Toll-gate reviews</h3>
         <p>Fixed checkpoints between phases — similar to the APQP gates in automotive work and to the DMAIC phases — where engineers, managers, the champion or a cross-functional team confirm the project is on the path to its intended outcome, and give feedback. The champion may bring in other senior managers.</p>

@@ -28,6 +28,7 @@ G.chapter({
           <li><b>Performance</b> = ideal cycle time × units ÷ operating time — losses from idling, minor stops and slow running (speed loss).</li>
           <li><b>Quality</b> = good units ÷ total units — first-pass yield (quality loss).</li>
         </ul>
+        ${G.w("tr-oee")}
         ${G.w("oee")}
         ${G.w("losses")}
         <p class="small">For labour-intensive work (assembly, administration, service), redefine the three factors and call it <b>overall labor effectiveness (OLE)</b>.</p>
