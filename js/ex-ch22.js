@@ -21,6 +21,8 @@
     const k = G.SPC_K[nn], xx = r(xb.reduce((a, v) => a + v, 0) / xb.length), rb = r(rs.reduce((a, v) => a + v, 0) / rs.length);
     return { k, xx, rb, xu: r(xx + k.A2 * rb), xl: r(xx - k.A2 * rb), ru: r(k.D4 * rb), rl: r(k.D3 * rb) };
   };
+  // Answers are accepted within 2.5 units of the last printed digit (the width the X̄–s and I–MR cards use): wide enough for the table constants and the rounded steps, too narrow for a wrong constant.
+  const limTol = (D) => 2.5 * Math.pow(10, -D);
 
   T.add({
     id: "xbarr", ch: 22, title: "X̄ and R chart control limits", pg: "pp. 403–417 and Appendix E",
@@ -28,12 +30,16 @@
     tab: "Tab Appendix E (the constants table) and mark A₂, D₃, D₄ for the subgroup sizes you expect.",
     ex: { ci: 0, nn: 5, xb: [499.4, 500.9, 501.2, 498.7, 500.3, 499.5], rs: [5.1, 6.4, 4.8, 7.0, 5.6, 6.2], want: "xucl" },
     gen: (R) => {
+      const want = R.pick(["xucl", "xlcl", "rucl", "rlcl", "xucl", "rucl"]);
       for (let tries = 0; ; tries++) {
         const ci = R.int(0, CTX.length - 1), c = CTX[ci], nn = R.pick([3, 4, 4, 5, 5, 6, 7, 8]), M = R.pick(c.M), rbar = R.pick(c.rbar), d2 = G.SPC_K[nn].d2;
         const d = decs(c), sdx = rbar / d2 / Math.sqrt(nn);
         const xb = Array.from({ length: K_ }, () => +(M + R.norm(0, sdx)).toFixed(d)), rs = Array.from({ length: K_ }, () => +(rbar * (0.6 + 0.8 * R.f())).toFixed(d));
         const L = limits(nn, xb, rs, d + 1), inside = xb.every((v) => v < L.xu && v > L.xl) && rs.every((v) => v < L.ru && v > L.rl);
-        if (inside || tries > 80) return { ci, nn, xb, rs, want: R.pick(["xucl", "xlcl", "rucl", "rlcl", "xucl", "rucl"]) };
+        // The typical wrong answers must lie clearly outside the tolerance (twice its width, so rounded or unrounded steps cannot bring one inside): the first subgroup alone on the X̄ chart, the s-chart constant B₄ in place of D₄ on the R chart.
+        const far = (v, right) => Math.abs(v - right) > 2 * limTol(d + 1);
+        const clear = want === "xucl" ? far(xb[0] + L.k.A2 * rs[0], L.xu) : want === "xlcl" ? far(xb[0] - L.k.A2 * rs[0], L.xl) : want === "rucl" ? far(L.k.B4 * L.rb, L.ru) : true;
+        if ((inside && clear) || tries > 80) return { ci, nn, xb, rs, want };
       }
     },
     solve(p) {
@@ -53,7 +59,7 @@
       const ys = isX ? xb : rs, hiL = isX ? L.xu : L.ru, loL = isX ? L.xl : Math.min(L.rl, 0), span = Math.max(hiL, ...ys) - Math.min(loL, ...ys);
       const y1 = Math.max(hiL, ...ys) + span * 0.12, y0 = isX ? Math.min(loL, ...ys) - span * 0.12 : 0;
       return {
-        p, chk: { xx: L.xx, rb: L.rb, A2: kk.A2, D3: kk.D3, D4: kk.D4, xu: L.xu, xl: L.xl, ru: L.ru, rl: L.rl }, ans, dp: D, tol: 1.5 * Math.pow(10, -d),
+        p, chk: { xx: L.xx, rb: L.rb, A2: kk.A2, D3: kk.D3, D4: kk.D4, xu: L.xu, xl: L.xl, ru: L.ru, rl: L.rl }, ans, dp: D, tol: limTol(D),
         story: `<p>A ${c.w} (${c.u}) is sampled in subgroups of ${nn}. Here are the average and the range of the first ${K_} subgroups from a process that looks stable.</p>${table}`,
         ask: ASK[want], hint: `Round to ${D} decimals.`,
         steps, note: `X̿ ${g(L.xx)} · R̄ ${g(L.rb)} · ${isX ? `A₂ ${n(kk.A2, 3)}` : `D₃ ${n(kk.D3, 3)} · D₄ ${n(kk.D4, 3)}`}`,
