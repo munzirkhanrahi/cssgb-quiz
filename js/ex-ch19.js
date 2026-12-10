@@ -309,4 +309,141 @@
       };
     },
   });
+
+  /* ---------- which effects are confounded in a half fraction ---------- */
+  // The handbook's half fraction (Table 19.3): the four runs of the full 2³ where A×B×C is + (runs 2, 3, 5 and 8 in standard order). In it every column of signs belongs to
+  // two effects at once, a main effect and the interaction of the other two factors, so the four runs can report only the sum of the two.
+  const HALF = [1, 2, 4, 7];
+  const T7 = ["A", "B", "C", "AB", "AC", "BC", "ABC"];
+  const PART = { A: "BC", B: "AC", C: "AB", AB: "C", AC: "B", BC: "A" }; // the effect that shares its column
+  const nm = (t) => [...t].join("×");
+  const COL = {};
+  T7.forEach((q) => { COL[q] = colOf(3, idxOf(q)); }); // each effect's column over the eight runs of the full experiment
+  // The handbook's steak experiment (pp. 353–356). It sits beside CTX, not in it, so the other cards keep drawing the problems they drew before.
+  const STEAK = {
+    w: "the approval rating of a steak dish", r: "approval rating", u: "%", eu: "% points", good: "higher is better",
+    src: "These are the handbook’s steak data (pp. 353–356); the four runs below are its experiments 2, 3, 5 and 8.",
+    f: [["cooking method", "fry", "grill", ""], ["meat", "rib eye", "sirloin", ""], ["marinade", "soy sauce and garlic", "red wine and rosemary", ""]],
+  };
+  const FCTX = CTX.concat([STEAK]);
+  const tdesc = (c, t) => (t.length === 1 ? `the main effect of ${c.f[idxOf(t)[0]][0]} (factor ${t})` : `the ${nm(t)} interaction (${c.f[idxOf(t)[0]][0]} × ${c.f[idxOf(t)[1]][0]})`);
+  const ctext = (q) => (q.length === 1 ? `The main effect of ${q}` : `The ${nm(q)} interaction`);
+  // The answers offered for "confounded with what?": the right one first, then the three traps (an effect that shares a letter, the three-way interaction, "none"). The problem's own order p.o shuffles them.
+  const offer = (t, x) => [ctext(PART[t]), ctext(t.length === 1 ? ["AB", "AC", "BC"].filter((q) => q.includes(t))[x] : t[x]), ctext("ABC"), `None: ${nm(t)} is estimated on its own`];
+
+  // The four runs as columns of signs. o: { cols (the seven columns of four signs, in the order of T7), inter (the interaction columns are filled in), pair (the two effects that share a column),
+  // eff (the seven effects of the full experiment, as text), lines, keys, nl (lines reserved at the top), label }
+  const fracPic = (o) => {
+    const { cols, inter, pair, eff, lines, keys, nl } = o, oy = 19 * (nl - 2), X = (j) => 78 + 56 * j, hy = 82 + oy, by = 52 + oy, R0 = 108 + oy, RS = 38, endY = R0 + 3 * RS + 16, ey = endY + 28;
+    const H = (eff ? ey + 48 : endY + 52), hit = (q) => !!pair && pair.includes(q);
+    let s = "";
+    T7.forEach((q, j) => {
+      const shown = j < 3 || inter, h = shown && hit(q), x = X(j);
+      s += tx(x, hy, nm(q), { b: 1, s: 12.5, t: !shown });
+      for (let r = 0; r < 4; r++) {
+        const y = R0 + RS * r, v = cols[j][r], c = v > 0 ? AMBER : GREEN;
+        s += shown
+          ? `<rect x="${x - 23}" y="${y - 16}" width="46" height="32" rx="6" fill="${h ? c : "#fff"}" fill-opacity="${h ? 0.2 : 1}" stroke="${h ? c : "var(--rule-strong)"}" stroke-width="${h ? 2 : 1.2}"/>${tx(x, y + 5.5, pm(v), { b: 1, s: 15 })}`
+          : `<rect x="${x - 23}" y="${y - 16}" width="46" height="32" rx="6" fill="none" stroke="var(--rule-strong)" stroke-width="1.2" stroke-dasharray="4 3"/>${tx(x, y + 5, "?", { s: 14, t: 1 })}`;
+      }
+      if (h) s += `<rect x="${x - 25}" y="${R0 - 19}" width="50" height="${3 * RS + 38}" rx="9" fill="none" stroke="${K.main}" stroke-width="2.4"/>`;
+    });
+    s += tx(28, hy, "Run", { b: 1, s: 12.5 });
+    for (let r = 0; r < 4; r++) s += tx(28, R0 + RS * r + 5, String(r + 1), { b: 1, s: 13 });
+    if (pair) {
+      const xs = pair.map((q) => X(T7.indexOf(q))), x1 = Math.min(...xs), x2 = Math.max(...xs);
+      s += `<path d="M${x1},${by + 13} V${by} H${x2} V${by + 13}" fill="none" stroke="${K.main}" stroke-width="2.4" stroke-linejoin="round"/>` + tx((x1 + x2) / 2, by + 6, "=", { b: 1, s: 17, c: K.main, h: 1 });
+    }
+    if (eff) {
+      s += ln(54, endY + 12, 438, endY + 12, "var(--rule-strong)", 1.2) + tx(28, ey, "Effect", { s: 11.5, t: 1 });
+      T7.forEach((q, j) => { s += tx(X(j), ey, eff[j], hit(q) ? { b: 1, s: 12.5, c: K.main } : { s: 12.5 }); });
+    }
+    lines.forEach(([text, c, bold], i) => {
+      const y = 17 + i * 19;
+      s += c ? `<circle cx="20" cy="${y - 4}" r="5.5" fill="${c}"/>` + tx(32, y, text, { a: "start", s: 12.5, b: bold }) : tx(14, y, text, { a: "start", s: 12.5, b: bold });
+    });
+    keys.forEach((t, i) => { s += tx(14, H - 8 - (keys.length - 1 - i) * 15, t, { a: "start", t: 1, s: 11.5 }); });
+    return V.svg(460, H, o.label, s);
+  };
+
+  T.add({
+    id: "doefrac", ch: 19, title: "Which effects are confounded in a half fraction?", pg: "pp. 349–350",
+    skill: "Build the interaction columns by multiplying signs, then match identical columns: effects that share a column are confounded. Handbook depth, not a listed exam skill.",
+    tab: "Tab Table 19.4, the half fraction with its interaction columns, and write “same column = confounded” and “C = A×B, B = A×C, A = B×C” beside it.",
+    ex: { want: "sum", ci: CTX.length, t: "C", ord: [0, 1, 2, 3], y: [66, 88, 58, 84, 67, 91, 63, 84] },
+    gen: (R) => {
+      const want = R.pick(["alias", "sum", "sum"]), t = R.pick(["A", "B", "C", "AB", "AC", "BC"]), ord = R.shuffle([0, 1, 2, 3]);
+      if (want === "alias") return { want, ci: R.int(0, CTX.length - 1), t, ord, o: R.shuffle([0, 1, 2, 3]), x: R.int(0, 1) };
+      const a = PART[t];
+      for (;;) {
+        const ci = R.int(0, CTX.length - 1), c = CTX[ci], S = c.E[1], mu = R.int(c.M[0], c.M[1]), e = {};
+        T7.forEach((q) => { e[q] = R.pick([-1, 1]) * (q.length === 1 ? R.dec(c.E[0], c.E[1], 1) : R.dec(0.12 * S, 0.5 * S, 1)); });
+        const y = Array.from({ length: 8 }, (_, i) => Math.round(mu + sum(T7.map((q) => (e[q] / 2) * COL[q][i]))));
+        if (!y.every((v) => v >= c.lim[0] && v <= c.lim[1])) continue;
+        const Q = {}; // four times each effect, a whole number
+        T7.forEach((q) => { Q[q] = sum(y.map((v, i) => v * COL[q][i])); });
+        const right = Q[t] + Q[a];
+        if (Math.abs(Q[a]) < 3 || Math.abs(right) < 4) continue; // neither the hidden interaction nor the answer is tiny
+        let ok = true;
+        for (let i = 0; ok && i < 7; i++) for (let j = i + 1; j < 7; j++) if (Math.abs(Math.abs(Q[T7[i]]) - Math.abs(Q[T7[j]])) < 2) { ok = false; break; } // no two effects look alike
+        // the answers a slip gives stay well away from the right one: the effect alone, the interaction alone, their difference or average, zero, the effect plus any other effect, all three added
+        const wrong = [Q[t], Q[a], Q[t] - Q[a], right / 2, 0, right + Q.ABC].concat(T7.filter((q) => q !== t && q !== a).map((q) => Q[t] + Q[q]));
+        if (!ok || wrong.some((w) => Math.abs(w - right) < 3)) continue;
+        return { want, ci, t, ord, y };
+      }
+    },
+    solve(p) {
+      const c = FCTX[p.ci], t = p.t, sm_ = p.want === "sum";
+      const run = p.ord.map((j) => HALF[j]); // which run of the full experiment each row of the table is
+      const S = run.map((i) => [0, 1, 2].map((j) => sg(i, j)));
+      const cols = T7.map((q) => run.map((i) => COL[q][i]));
+      const ct = cols[T7.indexOf(t)];
+      const same = T7.filter((q) => q !== t && cols[T7.indexOf(q)].every((v, r) => v === ct[r]));
+      if (same.length !== 1 || same[0] !== PART[t]) throw new Error(`doefrac: ${t} has no single partner in the half fraction`);
+      const a = same[0], T = nm(t), A = nm(a), g = (v) => n(v, 2);
+      const Q = {};
+      if (sm_) T7.forEach((q) => { Q[q] = sum(p.y.map((v, i) => v * COL[q][i])); }); // four times each effect of the full experiment
+      const yv = sm_ ? run.map((i) => p.y[i]) : null, plus = [], minus = [];
+      ct.forEach((v, r) => (v > 0 ? plus : minus).push(r));
+      const sp = sm_ ? sum(plus.map((r) => yv[r])) : 0, sn = sm_ ? sum(minus.map((r) => yv[r])) : 0;
+      const ans4 = sm_ ? Q[t] + Q[a] : 0, ans = sm_ ? ans4 / 4 : 0;
+      if (sm_ && (sp - sn) / 2 !== ans) throw new Error(`doefrac: the four runs give ${(sp - sn) / 2}, the two effects add to ${ans}`);
+      const table = V.table({ head: ["Run", "A", "B", "C"], rows: S.map((s, r) => [String(r + 1)].concat(s.map(pm))), cap: [0, 1, 2].map((j) => `${"ABC"[j]} = ${fdesc(c, j)}`).join("<br>") });
+      const story = (sm_
+        ? `<p>A team studies ${c.w}. It first runs the full 2<sup>3</sup> experiment (eight runs) and finds these effects, each the average at + minus the average at −: ${T7.map((q) => `${nm(q)} ${g(Q[q] / 4)}`).join(", ")}. To save runs, a later study uses only the four runs below, a half fraction (${PW(2, "3−1")}), and calculates each effect from those four runs alone. The response is the ${c.r} (${c.u}); ${c.good}.${c.src ? " " + c.src : ""}</p>`
+        : `<p>A team studies ${c.w} with three factors at two levels each, but can afford only four of the eight runs. It uses the half fraction (${PW(2, "3−1")}) in the table: each row is one run, with each factor set low (−) or high (+).</p>`) + table;
+      const r0 = S[0], pl = (q) => `${nm(q)} = ${[...q].map((l) => `(${pm(r0["ABC".indexOf(l)])})`).join("")} = ${pm(cols[T7.indexOf(q)][0])}`;
+      const sgs = (v) => v.map(pm).join(" ");
+      const s1 = ["Make the interaction columns by multiplying the factor signs in each run: the same signs give +, different signs give −. The A×B×C column multiplies all three.", "Run 1: " + ["AB", "AC", "BC", "ABC"].map(pl).join("&nbsp;&nbsp;")];
+      const s2 = [`Compare the ${T} column with every other column, run by run. A column with exactly the same signs in all four runs is confounded with it.`,
+        `${T}: ${sgs(ct)}<br>` + T7.filter((q) => q !== t).map((q) => `${nm(q)}: ${sgs(cols[T7.indexOf(q)])} → ${q === a ? "same in every run" : q === "ABC" ? "differs (all +, so it matches no factor)" : "differs"}`).join("<br>")];
+      const s3 = sm_
+        ? ["The shared column carries both effects at once, so the half fraction reports one number for them: the sum of the two effects found in the full experiment.", `${T} + ${A} = ${g(Q[t] / 4)} + ${withSign(g(Q[a] / 4))} = ${n(ans, 1)}`]
+        : ["Identical columns are confounded: the effect calculated from that column is the two effects mixed together, and the four runs cannot separate them. That is what a half fraction costs.", `${T} is confounded with ${A}`];
+      const s4 = sm_ ? ["Check with the four runs alone: group them by the signs of the shared column and subtract the average at − from the average at +. It gives the same number.",
+        `ȳ(+) = (${plus.map((r) => yv[r]).join(" + ")}) ÷ 2 = ${n(sp / 2, 1)}<br>ȳ(−) = (${minus.map((r) => yv[r]).join(" + ")}) ÷ 2 = ${n(sn / 2, 1)}<br>${T} = ȳ(+) − ȳ(−) = ${n(sp / 2, 1)} − ${n(sn / 2, 1)} = ${n(ans, 1)}`,
+        V.table({ head: ["Run", "A", "B", "C", "Response"], rows: S.map((s, r) => [String(r + 1)].concat(s.map(pm), [String(yv[r])])), hi: plus.map((r) => [r, 4]), hi2: minus.map((r) => [r, 4]) })] : null;
+      const steps = sm_ ? [s1, s2, s3, s4] : [s1, s2, s3], nS = steps.length;
+      const choices = sm_ ? undefined : p.o.map((i) => offer(t, p.x)[i]);
+      const trap = sm_
+        ? `The half fraction reports the sum of the two confounded effects: not the factor’s own effect alone, and not the effect of an interaction that only shares a letter with it. The partner is the effect whose column matches. The sum is close to the factor’s own effect only when that interaction is negligible, which is why the handbook accepts a fraction after full factorials showed no significant interactions (p. 350). The A×B×C effect has no column of its own in this fraction, so it never enters the sum.`
+        : `Confounded does not mean zero or wrong: the four runs simply cannot tell the two effects apart. In this half fraction a main effect shares its column with the interaction of the other two factors, never with an interaction that contains its own letter, and an interaction shares its column with the main effect of the factor that is not in it. The A×B×C column is + in every run, so it matches no factor. Only a full factorial separates them; the handbook accepts a fraction when earlier full factorials showed no significant interactions (p. 350).`;
+      return {
+        p, chk: sm_ ? { Q, part: a, sp, sn, ans4 } : { part: a, cols }, ans: sm_ ? ans : p.o.indexOf(0), dp: sm_ ? 1 : 0, tol: sm_ ? tolD(1) : 0.5, unit: sm_ ? c.eu || c.u : undefined, choices,
+        story, ask: sm_ ? `the number the half fraction reports for ${tdesc(c, t)}` : `which effect is confounded with ${tdesc(c, t)}`,
+        hint: sm_ ? "Give the answer to 1 decimal; the sum comes out exact." : "", steps,
+        note: sm_ ? `${T} ${g(Q[t] / 4)} + ${A} ${g(Q[a] / 4)}` : "A = B×C · B = A×C · C = A×B", trap,
+        draw(kk) {
+          const lines = [[kk === 0 ? (sm_ ? "Under each column: its effect in the full 2³ experiment" : "The half fraction: four of the eight runs") : "Interaction column = product of the factor signs"]];
+          if (kk >= 2) lines[0] = [`${T} and ${A} have the same signs in every run`, K.main, 1];
+          if (kk >= 3) lines.push([sm_ ? `${T} + ${A} = ${g(Q[t] / 4)} + ${withSign(g(Q[a] / 4))} = ${n(ans, 1)}` : `${T} is confounded with ${A}`, null, 1]);
+          if (sm_ && kk >= 4) lines.push([`Check from the four runs alone: ${n(ans, 1)}`]);
+          return fracPic({
+            cols, inter: kk >= 1, pair: kk >= 2 ? [t, a] : null, eff: sm_ ? T7.map((q) => g(Q[q] / 4)) : null, lines, keys: keyLines(c, 3), nl: sm_ ? 3 : 2,
+            label: `Signs of the four runs of the half fraction${kk >= 1 ? ", with the interaction columns" : ""}${kk >= 2 ? `. ${T} and ${A} have the same signs in every run` : ""}${sm_ ? `. Effects of the full experiment: ${T7.map((q) => `${nm(q)} ${g(Q[q] / 4)}`).join(", ")}` : ""}`,
+          });
+        },
+      };
+    },
+  });
 })();

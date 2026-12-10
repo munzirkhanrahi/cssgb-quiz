@@ -90,6 +90,7 @@ G.chapter({
         <p>A design is <b>balanced</b> when each setting of each factor appears the same number of times with each setting of every other factor.</p>
         ${G.w("tr-doeruns")}
         ${G.w("alias")}
+        ${G.w("tr-doefrac")}
         <p>The handbook's software example screens seven factors in eight runs (a 2<sup>7−4</sup> design). Its effects: quality assurance (G) +23, architecture (C) +20, requirements (A) +13, design (D) +5, and zero for B, E and F — with interactions assumed away. ANOVA then finds only <b>G and C</b> significant: a large-looking effect (A = 13) can still be noise.</p>
         ${G.flag(`<p>p. 356 gives the half-fraction steak average as 76.67. The four runs (88, 58, 67, 84) average <b>74.25</b>. The effects shown (23.5, −6.5, 2.5) are correct.</p>`)}
         ${G.trap(`<p>Why run a full factorial if a fraction costs half? Because in the fraction a main effect may really be an interaction (C = A×B). Fractions are justified when earlier full factorials showed the interactions are not significant.</p>`)}`
