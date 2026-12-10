@@ -308,7 +308,7 @@
       const pat = v.potential - v.planned, op = pat - v.down, net = v.cycle * v.units, full = v.cycle * v.good;
       const A = op / pat, P = net / op, Q = v.good / v.units, oee = A * P * Q;
       const rows = [["Potential time", v.potential, 0, "#CBD5CE"], ["Planned downtime (excluded)", v.planned, pat, "#E1E7E3"], ["Planned available time", pat, 0, "var(--ink-soft)"], ["Unplanned downtime — availability loss", v.down, op, "var(--ooc)"], ["Actual operating time", op, 0, "var(--ink-soft)"], ["Speed loss — performance", op - net, net, "var(--ooc)"], ["Net run time (ideal cycle × units)", net, 0, "var(--ink-soft)"], ["Quality loss", net - full, full, "var(--ooc)"], ["Fully productive time", full, 0, "var(--acc)"]];
-      const W = 600, sc = (t) => (t / v.potential) * 330;
+      const W = 600, sc = (t) => (t / v.potential) * 286; // the longest bar leaves room for its "1,600 h" label inside the picture
       el.innerHTML = `<h4>OEE = Availability × Performance × Quality</h4>
         <p class="hint">Handbook example: 1,500 available hours, 250 hours of downtime, 0.5 h ideal cycle, 2,000 units, 1,960 good. Planned downtime (100 h here) is removed before OEE starts.</p>
         <div class="row">${[["potential", "Potential time (h)"], ["planned", "Planned downtime (h)"], ["down", "Unplanned downtime (h)"], ["cycle", "Ideal cycle (h/unit)"], ["units", "Units produced"], ["good", "Good units"]].map(([k, l]) => `<label class="field">${l}<input type="number" step="${k === "cycle" ? 0.01 : 1}" min="0" value="${v[k]}" data-k="${k}"></label>`).join("")}</div>

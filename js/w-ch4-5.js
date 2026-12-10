@@ -229,7 +229,7 @@
             ["notes", '<rect CLS x="360" y="135" width="32" height="120"/>', 376, 198],
             ["tcomp", '<rect CLS x="120" y="255" width="200" height="34"/>', 220, 276],
             ["target", '<rect CLS x="120" y="289" width="200" height="34"/>', 220, 310]
-          ].map(([k, shape, tx, ty]) => `<g class="clickable" data-r="${k}" tabindex="0" role="button" aria-label="${R[k][0]}">
+          ].map(([k, shape, tx, ty]) => `<g class="clickable" data-r="${k}" tabindex="0" role="button" aria-label="${{ roof: "Roof", hows: "Hows", whats: "Whats", rel: "Relationships", comp: "Competition", notes: "Notes", tcomp: "Technical comparison", target: "Targets / weights" }[k]}: ${R[k][0]}">
               ${shape.replace("CLS", `class="room${k === on ? " on" : ""}"`)}
               <text x="${tx}" y="${ty}" text-anchor="middle" font-size="${k === "comp" || k === "notes" ? 9.5 : 12.5}" ${k === "comp" || k === "notes" ? `transform="rotate(-90 ${tx} ${ty})"` : ""}>${{ roof: "Roof", hows: "Hows", whats: "Whats", rel: "Relationships", comp: "Competition", notes: "Notes", tcomp: "Technical comparison", target: "Targets / weights" }[k]}</text>
             </g>`).join("")}

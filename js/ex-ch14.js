@@ -224,7 +224,7 @@
           rows.push(dd("grr") ? { label: `${mul}GRR`, v: q.gs, c: K.main, text: f4(q.gs) } : { label: `${mul}GRR`, v: null });
           if (want !== "need") rows.push(dd("tv") ? { label: `${mul}TV`, v: sp * q.tv, c: K.ink, ...(fits(sp * q.tv, f4(sp * q.tv)) ? { text: f4(sp * q.tv), inner: true } : {}) } : { label: `${mul}TV`, v: null });
           return V.hbars({
-            rows, max: mx, H: 12 + rows.length * 34 + 30, L: 92, R: 88, label: "Bars to one scale: the gage's spread against the tolerance and against the total variation",
+            rows, max: mx, H: 12 + rows.length * 34 + 30, axisEnd: 12 + rows.length * 34 - 2, L: 92, R: 88, label: "Bars to one scale: the gage's spread against the tolerance and against the total variation",
             over(g) {
               let s = "";
               const y0 = (i) => g.y(i), xs = g.x(q.gs);

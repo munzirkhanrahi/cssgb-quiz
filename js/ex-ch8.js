@@ -97,7 +97,7 @@
             bot: k >= unitsAt ? `${n(r(cum[i] * 1000, 0), 0)} of 1,000` : k >= 2 ? (prod ? `running ${n(cum[i], i ? 4 : 2)}` : `DPU sum ${n(sums[i], 2)}`) : undefined,
             c: K.main,
           })),
-          over: () => (k >= unitsAt ? V.tx(230, 148, `RTY = ${n(ans, 3)}`, { b: 1, s: 15, c: K.ok }) : ""),
+          over: (g) => (k >= unitsAt ? V.tx(230, 148 + g.dy, `RTY = ${n(ans, 3)}`, { b: 1, s: 15, c: K.ok }) : ""),
         }),
       };
     },

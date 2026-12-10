@@ -51,14 +51,14 @@ G.chapter({
     {
       id: "swot", title: "SWOT analysis", bok: "II.D", level: "Apply", pages: "138",
       html: `
-        <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:.3rem;margin:.6rem 0 1rem;font-size:.92rem" role="table" aria-label="SWOT grid">
-          <span></span><b role="columnheader" style="text-align:center">Helpful</b><b role="columnheader" style="text-align:center">Harmful</b>
-          <b role="rowheader" style="writing-mode:vertical-rl;transform:rotate(180deg);text-align:center">Internal</b>
-          <div style="background:#fff;border:1.5px solid var(--acc);border-radius:8px;padding:.5rem"><b>Strengths</b><br><span class="soft">introspective view of capabilities</span></div>
-          <div style="background:#fff;border:1.5px solid var(--acc);border-radius:8px;padding:.5rem"><b>Weaknesses</b><br><span class="soft">not simply the opposite of strengths</span></div>
-          <b role="rowheader" style="writing-mode:vertical-rl;transform:rotate(180deg);text-align:center">External</b>
-          <div style="background:#fff;border:1.5px solid var(--ink-soft);border-radius:8px;padding:.5rem"><b>Opportunities</b><br><span class="soft">for the organization</span></div>
-          <div style="background:#fff;border:1.5px solid var(--ink-soft);border-radius:8px;padding:.5rem"><b>Threats</b><br><span class="soft">to the organization</span></div>
+        <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:.3rem;margin:.6rem 0 1rem;font-size:.92rem" role="group" aria-label="SWOT grid">
+          <span></span><b style="text-align:center">Helpful</b><b style="text-align:center">Harmful</b>
+          <b style="writing-mode:vertical-rl;transform:rotate(180deg);text-align:center">Internal</b>
+          <div class="lightpanel" style="border:1.5px solid var(--acc);border-radius:8px;padding:.5rem"><b>Strengths</b><br><span class="soft">introspective view of capabilities</span></div>
+          <div class="lightpanel" style="border:1.5px solid var(--acc);border-radius:8px;padding:.5rem"><b>Weaknesses</b><br><span class="soft">not simply the opposite of strengths</span></div>
+          <b style="writing-mode:vertical-rl;transform:rotate(180deg);text-align:center">External</b>
+          <div class="lightpanel" style="border:1.5px solid var(--ink-soft);border-radius:8px;padding:.5rem"><b>Opportunities</b><br><span class="soft">for the organization</span></div>
+          <div class="lightpanel" style="border:1.5px solid var(--ink-soft);border-radius:8px;padding:.5rem"><b>Threats</b><br><span class="soft">to the organization</span></div>
         </div>
         <p>The question to ask: how can the organization use its strengths or improve its weaknesses to take advantage of opportunities while reducing or eliminating threats? SWOT also appears in Chapter 6 as a risk-analysis tool.</p>
         ${G.w("swot")}`

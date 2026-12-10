@@ -15,6 +15,7 @@
    (svg.viz) carry their own light colours, so in dark mode they stay light panels and the light tokens come back inside them. */
 :root,
 html[data-theme="dark"] .bench,
+html[data-theme="dark"] .lightpanel,
 html[data-theme="dark"] svg.viz {
   color-scheme: light;
   --sheet: #FFFFFF;
@@ -313,6 +314,8 @@ html[data-theme="dark"] .bench { --acc: var(--acc-l); border-color: transparent;
 .btn.primary { background: var(--belt); border-color: var(--belt); color: var(--on-fill); }
 .btn.primary:hover { background: var(--belt-deep); border-color: var(--belt-deep); color: var(--on-fill); }
 html[data-theme="dark"] .btn.primary:hover { background: #5CCBA7; border-color: #5CCBA7; }
+html[data-theme="dark"] .bench .btn.primary:hover { background: var(--belt-deep); border-color: var(--belt-deep); } /* a tool stays a light panel in dark mode: keep its own light hover, whose text is white */
+.lightpanel { background: #fff; color: var(--ink); } /* a white box inside the page: in dark mode it brings the light colours back with it */
 .btn.quiet { border-color: var(--rule); font-weight: 400; color: var(--ink-soft); background: transparent; }
 .btn.quiet:hover { color: var(--ink); border-color: var(--rule-strong); background: var(--wash); }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
@@ -480,8 +483,8 @@ html[data-theme="dark"] .tip { background: #E3ECEF; color: #08121A; }
   min-width: 7.4rem; flex: 1 1 7.4rem; max-width: 12rem; min-height: 4.4rem; padding: .4rem .55rem;
   border-radius: var(--r-sm); text-decoration: none; font-size: .86rem; line-height: 1.2;
 }
-.mt .r { font: 600 .82rem var(--display); opacity: .9; }
-.mt .lvl { font-size: .74rem; opacity: .9; }
+.mt .r { font: 600 .82rem var(--display); }
+.mt .lvl { font-size: .74rem; }
 .mt.lv-Understand { background: var(--lv-u); color: #12262B; }
 .mt.lv-Apply { background: var(--lv-a); color: #12262B; }
 .mt.lv-Analyze { background: var(--lv-n); color: #fff; }
@@ -834,6 +837,11 @@ html[data-theme="dark"] .trn { --acc: var(--cc-l); }
 .trn-tbl td.on2, .trn-tbl th.on2 { background: var(--belt-wash); font-weight: 700; box-shadow: inset 0 0 0 2px var(--belt); }
 .trn-tbl.qfd td.num, .trn-tbl.qfd th.num { text-align: center; }
 .trn-tbl.qfd td { white-space: nowrap; }
+@media (max-width: 560px) { /* the tables inside a picture get the same phone sizing as the tables in the story (the qfd and pm tables below set their own, later) */
+  .trn-vis .tbl th, .trn-vis .tbl td { padding: .32rem .35rem; }
+  .trn-vis table.tbl { font-size: .84rem; }
+  .trn-vis .tbl thead th { font-size: .9rem; }
+}
 @media (max-width: 560px) {
   .trn-tbl.qfd { font-size: .8rem; }
   .trn-tbl.qfd th, .trn-tbl.qfd td { padding: .3rem .25rem; }
@@ -855,7 +863,13 @@ html[data-theme="dark"] .trn { --acc: var(--cc-l); }
   .trn-story table.tbl, .trn-blk table.tbl { font-size: .8rem; }
   .trn-story .tbl thead th, .trn-blk .tbl thead th { font-size: .88rem; }
   .trn-steps li { grid-template-columns: 1.6rem 1fr; gap: .12rem .5rem; }
-  .trn-vis { padding: .25rem; }
+  .trn-vis { padding: .25rem .1rem; }
+}
+/* On a phone the page, the sheet and the card each kept a gutter, which left a picture only about 70 % of the screen wide: trim them so pictures and tables get the room. */
+@media (max-width: 560px) {
+  .shell { padding-left: .3rem; padding-right: .3rem; }
+  .sheet { --pad-x: .85rem; }
+  .bench { padding-left: .65rem; padding-right: .65rem; }
 }
 
 /* ---------- Print (formula sheet, binder inserts) ---------- */

@@ -279,7 +279,7 @@
         draw: (kk) => {
           const boxes = factors.map((f, i) => ({ top: `${ORD[i]} ${comb ? "pick" : "place"}`, mid: kk >= 2 ? String(f) : "?", bot: kk >= 2 ? `running ${n(factors.slice(0, i + 1).reduce((a, b) => a * b, 1), 0)}` : undefined, c: K.main }));
           if (comb && kk >= 3) boxes.push({ top: "÷ repeats", mid: n(rf, 0), bot: `${rr}!`, c: K.lim });
-          return V.flow({ boxes, H: 152, label: `The ${rr} choices, each from one fewer item`, over: () => (kk >= (comb ? 3 : 2) ? V.tx(230, 142, `${sym} = ${n(ans, 0)}`, { b: 1, s: 15, c: K.ok }) : "") });
+          return V.flow({ boxes, H: 152, label: `The ${rr} choices, each from one fewer item`, over: (g) => (kk >= (comb ? 3 : 2) ? V.tx(230, 142 + g.dy, `${sym} = ${n(ans, 0)}`, { b: 1, s: 15, c: K.ok }) : "") });
         },
       };
     },

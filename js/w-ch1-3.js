@@ -460,8 +460,8 @@
     ];
     el.innerHTML = `<h4>Three road maps, lined up</h4>
       <p class="hint">Click a phase. Columns line up the phases the handbook treats as parallel.</p>
-      <div class="dfss-grid" role="table" aria-label="DMAIC, DMADV and IDOV phases aligned">
-        ${ROWS.map(([n, d, ph], r) => `<div class="dfss-name" role="rowheader"><b>${n}</b><span>${d}</span></div>${ph.map((p, c) => p ? `<button type="button" class="dfss-c${p[0] !== ROWS[0][2][c][0] ? " diff" : ""}" data-r="${r}" data-c="${c}" aria-label="${n} ${p[0]}"><span class="full">${p[0]}</span><span class="ab" aria-hidden="true">${p[0][0]}</span></button>` : `<div class="dfss-c empty" aria-hidden="true">—</div>`).join("")}`).join("")}
+      <div class="dfss-grid" role="group" aria-label="DMAIC, DMADV and IDOV phases aligned">
+        ${ROWS.map(([n, d, ph], r) => `<div class="dfss-name"><b>${n}</b><span>${d}</span></div>${ph.map((p, c) => p ? `<button type="button" class="dfss-c${p[0] !== ROWS[0][2][c][0] ? " diff" : ""}" data-r="${r}" data-c="${c}" aria-label="${n} ${p[0]}"><span class="full">${p[0]}</span><span class="ab" aria-hidden="true">${p[0][0]}</span></button>` : `<div class="dfss-c empty" aria-hidden="true">—</div>`).join("")}`).join("")}
       </div>
       <div class="ro key" style="margin-top:.8rem" data-info aria-live="polite"><div class="k">Select a phase</div><div class="v" style="font-size:1.2rem">—</div></div>
       <p class="small soft" style="margin-top:.5rem">Highlighted cells are where the design road maps differ from DMAIC: they design and verify a new product instead of improving and controlling an existing process. IDOV's Identify also covers Define-type work (business case, roles, milestones).</p>`;

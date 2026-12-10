@@ -150,7 +150,7 @@
       s += tx(L - 8, y + 4.5, r.label, { a: "end", s: 12.5, b: !r.thin, t: r.thin }) + `<rect x="${L}" y="${p1(y - h / 2)}" width="${p1(w)}" height="${h}" rx="${r.thin ? 2 : 3}" fill="${r.c || K.main}"/>`
         + (r.text ? (r.inner ? tx(L + w - 7, y + 4.5, r.text, { a: "end", s: 12.5, b: 1, c: "#fff" }) : tx(L + w + 6, y + 4.5, r.text, { a: "start", s: 12.5, b: !r.thin, t: r.thin })) : ""); // inner: the figure sits inside the bar's end, in white, leaving the space beyond for a label
     });
-    s += ln(L, T, L, H - 8, K.soft, 1.2);
+    s += ln(L, T, L, o.axisEnd || H - 8, K.soft, 1.2); // axisEnd: stop the axis at the last bar when a caption runs along the bottom
     if (o.over) s += o.over(g);
     return svg(W, H, o.label || "Bars to one scale", s);
   };
@@ -207,16 +207,21 @@
   // A row of boxes joined by arrows (a process, a yield funnel). o: { boxes:[{top, mid, bot, c}], hi }
   V.flow = (o) => {
     const n = o.boxes.length, W = 460, gap = 16, bw = (W - 20 - gap * (n - 1)) / n;
+    const stack = n > 4 && o.boxes.some((b) => b.bot && b.bot.length > 9); // five boxes leave about 75 units across, too little for a long small line: it goes on two lines
     let s = "";
     o.boxes.forEach((b, i) => {
       const x = 10 + i * (bw + gap), on = !o.hi || o.hi.includes(i), c = b.c || K.main;
-      s += `<rect x="${p1(x)}" y="14" width="${p1(bw)}" height="${b.bot ? 96 : 78}" rx="6" fill="#fff" stroke="${on ? c : "var(--rule)"}" stroke-width="${on ? 2.2 : 1.4}"/>`;
+      s += `<rect x="${p1(x)}" y="14" width="${p1(bw)}" height="${b.bot ? (stack ? 112 : 96) : 78}" rx="6" fill="#fff" stroke="${on ? c : "var(--rule)"}" stroke-width="${on ? 2.2 : 1.4}"/>`;
       s += tx(x + bw / 2, 33, b.top, { b: 1, s: n > 4 ? 11 : 12 });
       if (b.mid !== undefined) s += tx(x + bw / 2, 65, b.mid, { b: 1, s: n > 4 ? 16 : 19, c: on ? c : K.soft });
-      if (b.bot) s += tx(x + bw / 2, 92, b.bot, { t: 1, s: n > 4 ? 10.5 : 11.5 });
+      if (b.bot) {
+        const sp = b.bot.indexOf(" "), z = { t: 1, s: n > 4 ? 10.5 : 11.5 };
+        s += stack && sp > 0 ? tx(x + bw / 2, 88, b.bot.slice(0, sp), z) + tx(x + bw / 2, 102, b.bot.slice(sp + 1), z) : tx(x + bw / 2, stack ? 95 : 92, b.bot, z);
+      }
       if (i < n - 1) s += arrow(x + bw + 2, 52, x + bw + gap - 1, K.soft, 1.6);
     });
-    return svg(W, o.H || 126, o.label || "Process steps", s + (o.over ? o.over({ bw, gap }) : ""));
+    const dy = stack ? 16 : 0; // the taller boxes push everything under them down
+    return svg(W, (o.H || 126) + dy, o.label || "Process steps", s + (o.over ? o.over({ bw, gap, dy }) : ""));
   };
 
   // A grid of squares with some marked (units with defects, items drawn). o: { n, cols, mark:[idx], c, label }
@@ -370,19 +375,59 @@
   T.make = (id, seed) => { const d = T.fam[id]; return d.solve(d.gen(T.R(seed))); };
   T.example = (id) => { const d = T.fam[id]; return d.solve(d.ex); };
 
-  // On a narrow screen the whole 460-unit picture shrinks, and its smallest labels with it. Grow the labels so the smallest stays near 10.5 px.
+  // On a narrow screen the whole 460-unit picture shrinks, and its smallest labels with it. Grow the labels so the smallest stays near 10.5 px,
+  // then give the growth back, a little at a time, to any label that no longer fits: wider than the picture, over another label, or against the outline of the box or circle it sits in.
+  // At full size every picture was already laid out clear of all three, so a label never ends up smaller than its drawn size.
+  const DESC = /[gjpqy,;()]/;
   const fitOne = (svg) => {
     const w = svg.getBoundingClientRect().width, k = w > 0 ? Math.min(1.35, Math.max(1, 10.5 / (11 * (w / 460)))) : 1;
-    const W = svg.viewBox.baseVal.width, texts = [...svg.querySelectorAll("text")];
-    texts.forEach((t) => { if (k > 1.02) t.style.fontSize = (parseFloat(t.getAttribute("font-size")) * k).toFixed(1) + "px"; else t.style.removeProperty("font-size"); });
-    texts.forEach((t) => { // a label near an edge would be cut off once it grows: slide it back inside
-      if (t.hasAttribute("transform")) return;
+    const W = svg.viewBox.baseVal.width, texts = [...svg.querySelectorAll("text")], at = new Map(), f0 = new Map();
+    const size = (t, s) => { const f = parseFloat(t.getAttribute("font-size")); if (s > 1.02 && f > 0) t.style.fontSize = (f * s).toFixed(1) + "px"; else t.style.removeProperty("font-size"); };
+    const slide = (t, s) => { // a label near an edge would be cut off once it grows: slide it back inside
+      if (t.hasAttribute("transform") || !t.hasAttribute("x")) return;
       if (!t.dataset.x0) t.dataset.x0 = t.getAttribute("x");
       t.setAttribute("x", t.dataset.x0);
-      if (k <= 1.02) return;
+      if (s <= 1.02) return;
       const b = t.getBBox(), dx = b.x < 2 ? 2 - b.x : b.x + b.width > W - 2 ? W - 2 - (b.x + b.width) : 0;
       if (dx) t.setAttribute("x", (parseFloat(t.dataset.x0) + dx).toFixed(1));
-    });
+    };
+    texts.forEach((t) => { at.set(t, k); f0.set(t, parseFloat(t.getAttribute("font-size"))); size(t, k); });
+    texts.forEach((t) => slide(t, k));
+    if (k <= 1.02) return;
+    // the labels that can be checked: upright, in plain coordinates, with a baseline and a size
+    const live = texts.filter((t) => f0.get(t) > 0 && !t.closest("[transform]") && t.textContent.trim() && isFinite(parseFloat(t.getAttribute("y"))) && (!t.hasAttribute("dy") || isFinite(parseFloat(t.getAttribute("dy")))));
+    const base = (t) => { const a = t.getAttribute("dy"), v = parseFloat(a || 0); return parseFloat(t.getAttribute("y")) + (/em\s*$/.test(a || "") ? v * f0.get(t) * at.get(t) : v); }; // baseline height, with any dy
+    const num = (e, a) => +(e.getAttribute(a) || 0), fine = (e) => !e.closest("[transform]");
+    const shapes = [...svg.querySelectorAll("rect")].filter(fine).map((e) => ({ x: num(e, "x"), y: num(e, "y"), w: num(e, "width"), h: num(e, "height") })).filter((r) => r.w > 20 && r.h > 16 && r.w <= 240 && r.h <= 120).map((r) => ({ ...r, area: r.w * r.h }))
+      .concat([...svg.querySelectorAll("circle")].filter(fine).map((e) => ({ x: num(e, "cx"), y: num(e, "cy"), r: num(e, "r") })).filter((c) => c.r >= 8 && c.r <= 40).map((c) => ({ ...c, c: 1, area: Math.PI * c.r * c.r })));
+    const room = (t, b) => { // free width between a label and the outline of the smallest box or circle around it (negative: it runs over the outline)
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      let own = null;
+      for (const s of shapes) if ((s.c ? Math.hypot(cx - s.x, cy - s.y) < s.r : cx > s.x && cx < s.x + s.w && cy > s.y && cy < s.y + s.h) && (!own || s.area < own.area)) own = s;
+      if (!own) return Infinity;
+      if (!own.c) return Math.min(b.x - own.x, own.x + own.w - (b.x + b.width));
+      const f = f0.get(t) * at.get(t), gy = base(t), off = Math.max(Math.abs(gy - 0.72 * f - own.y), Math.abs(gy - own.y));
+      return Math.sqrt(Math.max(0, own.r * own.r - off * off)) - b.width / 2;
+    };
+    for (let round = 0; round < 10; round++) {
+      const ink = live.map((t) => {
+        const b = t.getBBox(), f = f0.get(t) * (at.get(t) > 1.02 ? at.get(t) : 1), y = base(t);
+        return { t, b, x0: b.x, x1: b.x + b.width, y0: y - 0.74 * f, y1: y + (DESC.test(t.textContent) ? 0.22 : 0) * f };
+      }).filter((a) => a.b.width > 0);
+      const hit = new Set();
+      ink.forEach((a, i) => {
+        if (a.b.width > W - 4 || room(a.t, a.b) < 2) hit.add(a.t);
+        for (let j = i + 1; j < ink.length; j++) {
+          const c = ink[j], ix = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0), iy = Math.min(a.y1, c.y1) - Math.max(a.y0, c.y0);
+          if (ix <= 1 || iy <= 0.5) continue;
+          const same = iy > 0.6 * Math.min(a.y1 - a.y0, c.y1 - c.y0); // mostly on one line: side by side
+          if (same ? ix > 1.5 : (ix * iy) / Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (c.x1 - c.x0) * (c.y1 - c.y0)) >= 0.08) { hit.add(a.t); hit.add(c.t); }
+        }
+      });
+      const go = [...hit].filter((t) => at.get(t) > 1);
+      if (!go.length) break;
+      go.forEach((t) => { const s = Math.max(1, +(at.get(t) - 0.05).toFixed(2)); at.set(t, s); size(t, s); slide(t, s); });
+    }
   };
   T.fit = (host) => { if (host) host.querySelectorAll("svg.viz").forEach(fitOne); }; // a picture can hold several charts, each scaled on its own
   let fitTimer = 0;

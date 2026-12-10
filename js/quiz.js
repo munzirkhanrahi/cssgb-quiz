@@ -344,7 +344,7 @@
           <span class="title">${esc(g.title)}<span class="meta">${meta}</span></span>
           <span class="bar" aria-hidden="true"><i class="b-ok" style="width:${(100 * t.ok) / t.total}%"></i><i class="b-miss" style="width:${(100 * t.miss) / t.total}%"></i></span>
         </label>
-        <a class="notes" href="${study.href}" aria-label="${esc(study.long)}">${study.text}</a>
+        <a class="notes" href="${study.href}" aria-label="${esc(study.text)}: ${esc(study.long)}">${study.text}</a>
         ${notes && notes.length ? `<details class="patterns"><summary>Patterns that keep coming up</summary><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>` : ""}
       </li>`;
     }).join("");

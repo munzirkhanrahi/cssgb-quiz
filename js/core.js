@@ -86,9 +86,9 @@
     tab: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2h9l5 4v12H3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 2v4h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
     flag: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3.5c2.5-1.5 4.5-1.5 7 0s4.5 1.5 7 0v8c-2.5 1.5-4.5 1.5-7 0s-4.5-1.5-7 0Zm0 0V19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
   };
-  G.trap = (body, head = "Exam trap") => `<aside class="callout trap"><p class="callout-h">${IC.trap}${head}</p>${body}</aside>`;
-  G.tab = (body, head = "Tab it") => `<aside class="callout tabit"><p class="callout-h">${IC.tab}${head}</p>${body}</aside>`;
-  G.flag = (body, head = "Handbook check") => `<aside class="callout flag"><p class="callout-h">${IC.flag}${head}</p>${body}</aside>`;
+  G.trap = (body, head = "Exam trap") => `<aside class="callout trap" role="note"><p class="callout-h">${IC.trap}${head}</p>${body}</aside>`;
+  G.tab = (body, head = "Tab it") => `<aside class="callout tabit" role="note"><p class="callout-h">${IC.tab}${head}</p>${body}</aside>`;
+  G.flag = (body, head = "Handbook check") => `<aside class="callout flag" role="note"><p class="callout-h">${IC.flag}${head}</p>${body}</aside>`;
   G.table = (head, rows, opts = {}) => `<div class="tbl-wrap"><table class="tbl">${opts.caption ? `<caption class="vh">${opts.caption}</caption>` : ""}<thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i === 0 && opts.rowHead !== false ? `<th scope="row">${c}</th>` : `<td>${c}</td>`)).join("")}</tr>`).join("")}</tbody></table></div>`;
   G.w = (name, attrs = "") => `<div class="bench" data-w="${name}" ${attrs}></div>`;
   G.ro = (k, v, s = "", key = false) => `<div class="ro${key ? " key" : ""}"><div class="k">${k}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
@@ -513,8 +513,37 @@
     setTimeout(notePosition, 600);
   }
 
+  // Small keyboard and screen-reader touches that no single page should have to remember: a box that scrolls sideways can be reached by keyboard,
+  // a table's empty corner cell gets a name, a picture with controls inside it is a group rather than an image, and no heading skips a level.
+  G.a11y = () => {
+    const sheet = G.$("#sheet");
+    if (!sheet) return;
+    sheet.querySelectorAll("svg[role=img]").forEach((s) => { if (s.querySelector('[tabindex]:not([tabindex="-1"]), button, a[href]')) s.setAttribute("role", "group"); });
+    sheet.querySelectorAll("th").forEach((h) => { if (!h.textContent.trim() && !h.hasAttribute("aria-label") && !h.querySelector("img, svg, button, input, select")) h.innerHTML = '<span class="vh">Row</span>'; });
+    sheet.querySelectorAll('.tbl-wrap, .vizscroll, [style*="overflow"]').forEach((e) => {
+      const scrolls = (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) && /auto|scroll/.test(getComputedStyle(e).overflowX + getComputedStyle(e).overflowY);
+      if (scrolls && !e.hasAttribute("tabindex") && !e.querySelector('a[href], button, input, select, textarea, [tabindex]')) {
+        e.tabIndex = 0; e.dataset.kb = "1";
+        if (!e.hasAttribute("role")) e.setAttribute("role", "group");
+        if (!e.hasAttribute("aria-label")) e.setAttribute("aria-label", e.querySelector("table") ? "Table, scrolls sideways" : "Scrolls sideways");
+      } else if (!scrolls && e.dataset.kb) { e.removeAttribute("tabindex"); delete e.dataset.kb; }
+    });
+    let prev = 0;
+    document.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((h) => {
+      if (!h.getClientRects().length) return;
+      const lv = +h.tagName[1], want = prev && lv > prev + 1 ? prev + 1 : lv;
+      if (want !== lv) h.setAttribute("aria-level", want); else h.removeAttribute("aria-level");
+      prev = want;
+    });
+  };
+  let a11yTimer = 0;
+  const a11ySoon = () => { clearTimeout(a11yTimer); a11yTimer = setTimeout(G.a11y, 150); };
+
   G.boot = () => {
     G.meta = G.index.chapters;
+    const sheetEl = G.$("#sheet");
+    if (sheetEl) new MutationObserver(a11ySoon).observe(sheetEl, { childList: true, subtree: true });
+    window.addEventListener("resize", a11ySoon);
     applyTheme(document.documentElement.dataset.theme || "light");
     const chip = G.$("#top-sync");
     if (chip) chip.innerHTML = Store.chipHtml();

@@ -255,7 +255,7 @@
           <div>
             ${on < 4 ? `<div class="ro key"><div class="k">Leadership style</div><div class="v">${s.style}</div><p class="small" style="margin:.3rem 0 0">${s.lead}</p></div>
               <p class="small" style="margin:.6rem 0 .2rem">Work accomplished</p>
-              <div style="display:flex;gap:3px" aria-label="${["", "little", "some", "", "a large amount"][s.work]}">${[1, 2, 3, 4].map((k) => `<span style="flex:1;height:12px;border-radius:3px;background:${k <= s.work ? "var(--acc)" : "var(--rule-soft)"}"></span>`).join("")}</div>`
+              <div style="display:flex;gap:3px" role="img" aria-label="${["", "little", "some", "a fair amount", "a large amount"][s.work]}">${[1, 2, 3, 4].map((k) => `<span style="flex:1;height:12px;border-radius:3px;background:${k <= s.work ? "var(--acc)" : "var(--rule-soft)"}"></span>`).join("")}</div>`
               : `<div class="ro"><div class="k">What to do</div><p class="small" style="margin:.3rem 0 0">${s.lead}</p></div>`}
           </div>
         </div>`;
